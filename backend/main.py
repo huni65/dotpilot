@@ -1,0 +1,552 @@
+import os
+import re
+import sqlite3
+import subprocess
+from datetime import datetime
+from pathlib import Path
+from typing import List, Optional
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+DB_PATH = BASE_DIR / "dotpilot.db"
+DEFAULT_REPO = Path.home() / ".local" / "share" / "dotfiles"
+
+app = FastAPI(title="DotPilot API", version="1.0.0")
+
+SECRET_PATTERNS = [
+    ("API Key / Token / Password", re.compile(r'(?i)\b(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|private[_-]?key)\s*[:=]\s*["\']?[^\s"\']{4,}')),
+    ("Private Key Block", re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')),
+    ("VPN / Subscription URI", re.compile(r'\b(happ://crypt[^\s"\']*|(?:vless|vmess|trojan)://[^\s"\']+)')),
+    ("HWID Identifier", re.compile(r'(?i)\bhwid\s*[:=]\s*["\']?[A-Za-z0-9_-]{6,}')),
+]
+
+STOW_TARGETS = [
+    ("zsh", [".zshrc", ".p10k.zsh"]),
+    ("kitty", [".config/kitty"]),
+    ("fastfetch", [".config/fastfetch"]),
+    ("micro", [".config/micro/settings.json", ".config/micro"]),
+    ("wallpapers", ["Pictures/Wallaper"]),
+    ("kwallet", [".config/kwalletrc"]),
+    ("nano", [".nanorc"]),
+    ("helium", [".config/helium-flags.conf"]),
+]
+
+SEED_TRACKED = [
+    ("Zsh + Powerlevel10k", "~/.zshrc", "common/zsh/.zshrc", "Shell", "Основной конфиг оболочки и алиасы"),
+    ("Kitty Terminal", "~/.config/kitty/kitty.conf", "common/kitty/.config/kitty/kitty.conf", "Terminal", "Базовый конфиг терминала + theme.conf"),
+    ("Total Black Palette", "~/.config/kitty/theme.conf", "extras/total-black/kitty-theme.conf", "Theme", "Палитра #000000 + #3890ff"),
+    ("Fastfetch", "~/.config/fastfetch/config.jsonc", "common/fastfetch/.config/fastfetch/config.jsonc", "Terminal", "Компактный вывод инфы о системе"),
+    ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "Отключён RFP, BetterFox твики"),
+    ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland и пароль-менеджер"),
+    ("Code OSS Settings", "~/.config/Code - OSS/User/settings.json", "common/code/settings.json", "Editor", "Настройки редактора и Fluent OLED"),
+    ("Installer Script", "~/.local/share/dotfiles/install.sh", "install.sh", "System", "Главный установщик для ПК и ноута"),
+]
+
+
+def get_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    conn = get_db()
+    try:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS tracked_configs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                local_path TEXT NOT NULL,
+                repo_path TEXT NOT NULL,
+                category TEXT NOT NULL,
+                note TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                details TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+        """)
+        conn.execute(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+            ("repo_path", str(DEFAULT_REPO)),
+        )
+        count = conn.execute("SELECT COUNT(*) FROM tracked_configs").fetchone()[0]
+        if count == 0:
+            now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            for name, lpath, rpath, cat, note in SEED_TRACKED:
+                conn.execute(
+                    "INSERT INTO tracked_configs (name, local_path, repo_path, category, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (name, lpath, rpath, cat, note, now),
+                )
+            conn.execute(
+                "INSERT INTO history (action, details, status, created_at) VALUES (?, ?, ?, ?)",
+                ("INIT", "Инициализирована база данных DotPilot", "ok", now),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+init_db()
+
+
+def log_action(action: str, details: str, status: str = "ok") -> None:
+    conn = get_db()
+    try:
+        conn.execute(
+            "INSERT INTO history (action, details, status, created_at) VALUES (?, ?, ?, ?)",
+            (action, details, status, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_repo_dir() -> Path:
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT value FROM settings WHERE key = 'repo_path'").fetchone()
+        p = Path(row["value"]).expanduser() if row else DEFAULT_REPO
+        return p
+    finally:
+        conn.close()
+
+
+def resolve_repo_file(rel_path: str) -> Path:
+    base = get_repo_dir().resolve()
+    target = (base / rel_path).resolve()
+    if target != base and base not in target.parents:
+        raise HTTPException(status_code=400, detail="Недопустимый путь к файлу")
+    return target
+
+
+def run_cmd(cmd: List[str], cwd: Optional[Path] = None, timeout: int = 25) -> dict:
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    try:
+        res = subprocess.run(
+            cmd,
+            cwd=str(cwd) if cwd else None,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            env=env,
+        )
+        return {"code": res.returncode, "out": res.stdout, "err": res.stderr}
+    except FileNotFoundError:
+        return {"code": 127, "out": "", "err": f"Команда не найдена: {cmd[0]}"}
+    except subprocess.TimeoutExpired:
+        return {"code": 124, "out": "", "err": "Превышено время ожидания команды"}
+
+
+def parse_git_status(repo: Path) -> List[dict]:
+    res = run_cmd(["git", "status", "--porcelain=v1", "-z", "-uall"], cwd=repo)
+    if res["code"] != 0:
+        return []
+    entries = res["out"].split("\0")
+    items = []
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        if not entry:
+            i += 1
+            continue
+        xy = entry[:2]
+        path = entry[3:]
+        if xy[0] in ("R", "C") or xy[1] in ("R", "C"):
+            i += 2
+        else:
+            i += 1
+        if xy == "??":
+            kind = "untracked"
+        elif "D" in xy:
+            kind = "deleted"
+        elif "A" in xy:
+            kind = "added"
+        else:
+            kind = "modified"
+        items.append({"code": xy, "path": path, "kind": kind})
+    return items
+
+
+class PushRequest(BaseModel):
+    files: List[str]
+    message: str
+
+
+class SecretCheckRequest(BaseModel):
+    files: List[str]
+
+
+class TrackedCreate(BaseModel):
+    name: str
+    local_path: str
+    repo_path: str
+    category: str = "System"
+    note: str = ""
+
+
+class PackageAddRequest(BaseModel):
+    package: str
+    target: str
+
+
+class RepoSettingRequest(BaseModel):
+    repo_path: str
+
+
+@app.get("/")
+def serve_index():
+    index_file = FRONTEND_DIR / "index.html"
+    if not index_file.exists():
+        return {"message": "DotPilot API работает! Переходи ко 2-му шагу для установки интерфейса."}
+    return FileResponse(index_file)
+
+
+@app.get("/api/overview")
+def api_overview():
+    repo = get_repo_dir()
+    repo_ok = (repo / ".git").is_dir()
+
+    branch = "—"
+    remote = "—"
+    last_commit = "—"
+    changes = []
+
+    if repo_ok:
+        b = run_cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo)
+        if b["code"] == 0:
+            branch = b["out"].strip()
+        r = run_cmd(["git", "remote", "get-url", "origin"], cwd=repo)
+        if r["code"] == 0:
+            remote = r["out"].strip()
+        lc = run_cmd(["git", "log", "-1", "--pretty=format:%h — %s (%cr)"], cwd=repo)
+        if lc["code"] == 0:
+            last_commit = lc["out"].strip()
+        changes = parse_git_status(repo)
+
+    home = Path.home()
+    stow_status = []
+    for mod, rel_targets in STOW_TARGETS:
+        linked = False
+        exists_plain = False
+        checked_path = f"~/{rel_targets[0]}"
+        for rel in rel_targets:
+            p = home / rel
+            if p.is_symlink():
+                target_str = str(p.resolve())
+                if str(repo.resolve()) in target_str:
+                    linked = True
+                    checked_path = f"~/{rel}"
+                    break
+            elif p.exists():
+                exists_plain = True
+        state = "linked" if linked else ("plain" if exists_plain else "missing")
+        stow_status.append({"module": mod, "path": checked_path, "state": state})
+
+    scheme = run_cmd(["kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"])
+    kde_scheme = scheme["out"].strip() if scheme["code"] == 0 and scheme["out"].strip() else "Не определена"
+
+    kitty_theme_active = (home / ".config" / "kitty" / "theme.conf").exists()
+
+    tools = {
+        "helium_update": (home / ".local" / "bin" / "helium-update").exists(),
+        "zapret_update": (home / ".local" / "bin" / "zapret-update").exists(),
+        "hpwnr": run_cmd(["which", "hpwnr"])["code"] == 0,
+        "arch_icon": (home / ".local" / "share" / "icons" / "arch-total-black.svg").exists(),
+    }
+
+    return {
+        "repo_path": str(repo),
+        "repo_ok": repo_ok,
+        "branch": branch,
+        "remote": remote,
+        "last_commit": last_commit,
+        "changes_count": len(changes),
+        "kde_scheme": kde_scheme,
+        "kitty_total_black": kitty_theme_active,
+        "stow": stow_status,
+        "tools": tools,
+    }
+
+
+@app.post("/api/settings/repo")
+def api_set_repo(req: RepoSettingRequest):
+    p = Path(req.repo_path).expanduser()
+    if not (p / ".git").is_dir():
+        raise HTTPException(status_code=400, detail="В указанной папке нет .git репозитория")
+    conn = get_db()
+    try:
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("repo_path", str(p)))
+        conn.commit()
+    finally:
+        conn.close()
+    log_action("SETTINGS", f"Изменён путь репозитория: {p}")
+    return {"ok": True, "repo_path": str(p)}
+
+
+@app.get("/api/git/status")
+def api_git_status():
+    repo = get_repo_dir()
+    if not (repo / ".git").is_dir():
+        raise HTTPException(status_code=404, detail="Git репозиторий не найден")
+    return {"files": parse_git_status(repo)}
+
+
+@app.get("/api/git/diff")
+def api_git_diff(path: str = Query(...)):
+    repo = get_repo_dir()
+    target = resolve_repo_file(path)
+
+    if target.is_file() and target.stat().st_size > 400_000:
+        size_mb = target.stat().st_size / (1024 * 1024)
+        return {"path": path, "binary": True, "diff": f"[Крупный или бинарный файл: {size_mb:.2f} МБ — предпросмотр текста пропущен]"}
+
+    if target.is_file():
+        with open(target, "rb") as f:
+            chunk = f.read(1024)
+        if b"\x00" in chunk:
+            return {"path": path, "binary": True, "diff": "[Бинарный файл — текстовый diff недоступен]"}
+
+    staged = run_cmd(["git", "diff", "--cached", "--", path], cwd=repo)["out"]
+    unstaged = run_cmd(["git", "diff", "--", path], cwd=repo)["out"]
+    combined = "\n".join(part for part in (staged.strip(), unstaged.strip()) if part)
+
+    if not combined and target.is_file():
+        text = target.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()[:250]
+        combined = "+++ Новый/текущий файл (" + path + ")\n" + "\n".join(f"+{ln}" for ln in lines)
+    elif not combined and not target.exists():
+        combined = f"--- Файл удалён с диска: {path}"
+
+    return {"path": path, "binary": False, "diff": combined}
+
+
+@app.post("/api/git/check-secrets")
+def api_check_secrets(req: SecretCheckRequest):
+    warnings = []
+    for rel in req.files:
+        try:
+            target = resolve_repo_file(rel)
+        except HTTPException:
+            continue
+        if not target.is_file() or target.stat().st_size > 512_000:
+            continue
+        with open(target, "rb") as f:
+            if b"\x00" in f.read(1024):
+                continue
+        text = target.read_text(encoding="utf-8", errors="replace")
+        for idx, line in enumerate(text.splitlines(), start=1):
+            for label, rx in SECRET_PATTERNS:
+                if rx.search(line):
+                    warnings.append({"file": rel, "line": idx, "type": label})
+                    break
+    return {"warnings": warnings}
+
+
+@app.post("/api/git/push")
+def api_git_push(req: PushRequest):
+    repo = get_repo_dir()
+    if not req.files:
+        raise HTTPException(status_code=400, detail="Выбери хотя бы один файл")
+    msg = req.message.strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Введи сообщение коммита")
+
+    for rel in req.files:
+        resolve_repo_file(rel)
+
+    add_res = run_cmd(["git", "add", "-A", "--", *req.files], cwd=repo)
+    if add_res["code"] != 0:
+        log_action("GIT_ADD", add_res["err"], "error")
+        raise HTTPException(status_code=500, detail=add_res["err"] or "Ошибка git add")
+
+    diff_check = run_cmd(["git", "diff", "--cached", "--quiet"], cwd=repo)
+    if diff_check["code"] == 0:
+        raise HTTPException(status_code=400, detail="В выбранных файлах нет новых изменений для коммита")
+
+    commit_res = run_cmd(["git", "commit", "-m", msg], cwd=repo)
+    if commit_res["code"] != 0:
+        log_action("GIT_COMMIT", commit_res["err"] or commit_res["out"], "error")
+        raise HTTPException(status_code=500, detail=commit_res["err"] or commit_res["out"])
+
+    push_res = run_cmd(["git", "push"], cwd=repo, timeout=45)
+    output_log = "\n".join(p for p in (commit_res["out"].strip(), push_res["out"].strip(), push_res["err"].strip()) if p)
+
+    if push_res["code"] != 0:
+        log_action("GIT_PUSH", f"{msg} — ОШИБКА: {push_res['err']}", "error")
+        raise HTTPException(status_code=500, detail=output_log or "Ошибка git push")
+
+    log_action("GIT_PUSH", f"Коммит '{msg}' ({len(req.files)} файл.)", "ok")
+    return {"ok": True, "log": output_log}
+
+
+@app.post("/api/scripts/check-syntax")
+def api_check_syntax():
+    repo = get_repo_dir()
+    scripts = [
+        "install.sh",
+        "extras/scripts/zapret-update",
+        "extras/scripts/helium-update",
+        "extras/total-black/apply-total-black.sh",
+    ]
+    existing = [s for s in scripts if (repo / s).is_file()]
+    if not existing:
+        return {"ok": False, "output": "Скрипты не найдены"}
+    res = run_cmd(["bash", "-n", *existing], cwd=repo)
+    ok = res["code"] == 0
+    log_action("SYNTAX_CHECK", f"Проверка {len(existing)} скриптов: {'OK' if ok else res['err']}", "ok" if ok else "error")
+    return {"ok": ok, "scripts": existing, "output": res["err"] if not ok else "Все скрипты прошли проверку bash -n без ошибок!"}
+
+
+def read_pkg_file(path: Path) -> set:
+    if not path.is_file():
+        return set()
+    pkgs = set()
+    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = ln.strip()
+        if s and not s.startswith("#"):
+            pkgs.add(s)
+    return pkgs
+
+
+@app.get("/api/packages")
+def api_packages():
+    repo = get_repo_dir()
+    common_set = read_pkg_file(repo / "common" / "packages-common.txt")
+    extra_set = read_pkg_file(repo / "common" / "packages-extra.txt")
+    desktop_set = read_pkg_file(repo / "desktop" / "packages-desktop.txt")
+    laptop_set = read_pkg_file(repo / "laptop" / "packages-laptop.txt")
+    flatpak_repo_set = read_pkg_file(repo / "common" / "packages-flatpak.txt")
+
+    all_repo_native = common_set | extra_set | desktop_set | laptop_set
+
+    exp_res = run_cmd(["pacman", "-Qqe"])
+    for_res = run_cmd(["pacman", "-Qqm"])
+    all_res = run_cmd(["pacman", "-Qq"])
+
+    explicit_all = set(exp_res["out"].split()) if exp_res["code"] == 0 else set()
+    foreign_all = set(for_res["out"].split()) if for_res["code"] == 0 else set()
+    installed_all = set(all_res["out"].split()) if all_res["code"] == 0 else set()
+
+    explicit_native = explicit_all - foreign_all
+    missing_from_repo = sorted(explicit_native - all_repo_native)
+    not_installed_from_repo = sorted((common_set | extra_set) - installed_all)
+
+    fp_res = run_cmd(["flatpak", "list", "--app", "--columns=application"])
+    flatpak_installed = set(fp_res["out"].split()) if fp_res["code"] == 0 else set()
+    flatpak_missing = sorted(flatpak_installed - flatpak_repo_set)
+
+    return {
+        "counts": {
+            "total_pacman": len(installed_all),
+            "explicit_native": len(explicit_native),
+            "foreign_aur": len(foreign_all),
+            "flatpak": len(flatpak_installed),
+            "repo_common": len(common_set),
+            "repo_extra": len(extra_set),
+        },
+        "missing_from_repo": missing_from_repo,
+        "not_installed_from_repo": not_installed_from_repo,
+        "foreign_packages": sorted(foreign_all),
+        "flatpak_installed": sorted(flatpak_installed),
+        "flatpak_missing_from_repo": flatpak_missing,
+    }
+
+
+@app.post("/api/packages/add")
+def api_packages_add(req: PackageAddRequest):
+    pkg = req.package.strip()
+    if not pkg or not re.match(r'^[A-Za-z0-9@._+-]+$', pkg):
+        raise HTTPException(status_code=400, detail="Некорректное имя пакета")
+
+    targets = {
+        "common": "common/packages-common.txt",
+        "extra": "common/packages-extra.txt",
+        "flatpak": "common/packages-flatpak.txt",
+    }
+    if req.target not in targets:
+        raise HTTPException(status_code=400, detail="Неизвестный целевой файл")
+
+    file_path = resolve_repo_file(targets[req.target])
+    existing = read_pkg_file(file_path)
+    existing.add(pkg)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_text("\n".join(sorted(existing)) + "\n", encoding="utf-8")
+
+    log_action("PKG_ADD", f"Пакет '{pkg}' добавлен в {targets[req.target]}")
+    return {"ok": True, "file": targets[req.target]}
+
+
+@app.get("/api/tracked")
+def api_get_tracked():
+    conn = get_db()
+    try:
+        rows = conn.execute("SELECT * FROM tracked_configs ORDER BY category, id").fetchall()
+        items = []
+        for r in rows:
+            item = dict(r)
+            lp = Path(item["local_path"]).expanduser()
+            item["exists_local"] = lp.exists()
+            item["is_symlink"] = lp.is_symlink()
+            items.append(item)
+        return {"items": items}
+    finally:
+        conn.close()
+
+
+@app.post("/api/tracked")
+def api_add_tracked(req: TrackedCreate):
+    conn = get_db()
+    try:
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            "INSERT INTO tracked_configs (name, local_path, repo_path, category, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (req.name.strip(), req.local_path.strip(), req.repo_path.strip(), req.category.strip(), req.note.strip(), now),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    log_action("TRACK_ADD", f"Добавлен конфиг '{req.name}' в БД")
+    return {"ok": True}
+
+
+@app.delete("/api/tracked/{item_id}")
+def api_delete_tracked(item_id: int):
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM tracked_configs WHERE id = ?", (item_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    log_action("TRACK_DEL", f"Удалена запись #{item_id} из отслеживаемых")
+    return {"ok": True}
+
+
+@app.get("/api/history")
+def api_history():
+    conn = get_db()
+    try:
+        rows = conn.execute("SELECT * FROM history ORDER BY id DESC LIMIT 40").fetchall()
+        return {"items": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+if FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")

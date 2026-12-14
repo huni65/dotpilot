@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+*.pyc
+dotpilot.db
+.pytest_cache/

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DotPilot — Total Black Dotfiles Manager</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="-2 -2 28 28" xmlns="http://www.w3.org/2000/svg">
+          <path fill="#3890ff" d="M12.005 0c-1.068 2.617-1.713 4.331-2.9 6.868.729.772 1.623 1.67 3.074 2.685-1.56-.642-2.624-1.285-3.419-1.954C7.24 10.77 4.86 15.285.035 23.949c3.792-2.19 6.733-3.541 9.472-4.055a6.09 6.09 0 0 1-.178-1.62l.004-.122c.06-2.431 1.327-4.298 2.825-4.172 1.498.127 2.665 2.2 2.605 4.631-.012.457-.067.898-.16 1.305 2.708.53 5.611 1.875 9.362 4.041-.74-1.362-1.4-2.59-2.03-3.757-.993-.77-2.027-1.771-4.14-2.858 1.451.377 2.49.813 3.3 1.298C14.901 6.762 14.384 5.207 12.005 0z"/>
+        </svg>
+        <div>
+          <div class="brand-title">DotPilot</div>
+          <div class="brand-sub" data-i18n="brandSub">Arch Total Black</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-tab="overview">
+          <span class="nav-dot"></span>
+          <span data-i18n="navOverview">Обзор & Stow</span>
+        </button>
+        <button class="nav-btn" data-tab="git">
+          <span class="nav-dot"></span>
+          <span data-i18n="navGit">Git & Push</span>
+          <span class="badge badge-blue" id="sb-changes-badge">0</span>
+        </button>
+        <button class="nav-btn" data-tab="packages">
+          <span class="nav-dot"></span>
+          <span data-i18n="navPackages">Пакеты Arch</span>
+        </button>
+        <button class="nav-btn" data-tab="tracked">
+          <span class="nav-dot"></span>
+          <span data-i18n="navTracked">Конфиги & БД</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="meta-box">
+          <div class="meta-row">
+            <span class="muted" data-i18n="lblBranch">Ветка:</span>
+            <span class="mono accent" id="sb-branch">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="muted" data-i18n="lblScheme">Схема:</span>
+            <span class="mono" id="sb-theme-badge">—</span>
+          </div>
+          <div class="meta-path mono" id="sb-repo-path">~/.local/share/dotfiles</div>
+        </div>
+        <div class="footer-actions">
+          <button class="btn btn-ghost btn-sm" id="btn-edit-repo" data-i18n="btnEditRepo">Путь репы</button>
+          <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" data-i18n="btnApiDocs">API Docs ↗</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div id="page-title" class="page-title">Обзор системы и репозитория</div>
+        <div class="topbar-actions">
+          <div class="lang-switch" id="lang-switch">
+            <button class="lang-btn" data-lang="ru">RU</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btn-refresh-all" data-i18n="refreshAll">↻ Обновить всё</button>
+        </div>
+      </header>
+
+      <!-- 1. ОБЗОР -->
+      <section class="tab-view active" id="tab-overview">
+        <div class="stats-grid">
+          <div class="card stat-card">
+            <div class="stat-label" data-i18n="statBranch">Ветка Git / Remote</div>
+            <div class="stat-value mono accent" id="ov-branch">—</div>
+            <div class="stat-sub mono" id="ov-remote">—</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label" data-i18n="statChanges">Незапушенных файлов</div>
+            <div class="stat-value mono" id="ov-changes">0</div>
+            <div class="stat-sub" id="ov-last-commit">—</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label" data-i18n="statTheme">Тема Plasma / Kitty</div>
+            <div class="stat-value" id="ov-theme">—</div>
+            <div class="stat-sub" id="ov-kitty-state">—</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label" data-i18n="statPackages">Установлено в Arch</div>
+            <div class="stat-value mono cyan" id="ov-packages">—</div>
+            <div class="stat-sub" id="ov-packages-sub">pacman + flatpak</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="stowTitle">Симлинки GNU Stow</h2>
+              <span class="muted small" data-i18n="stowSub">Связь с домашней папкой ~</span>
+            </div>
+            <div class="stow-grid" id="stow-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="toolsTitle">Утилиты и проверка скриптов</h2>
+              <button class="btn btn-primary btn-sm" id="btn-check-syntax" data-i18n="btnCheckSyntax">Проверить bash -n</button>
+            </div>
+            <div class="tools-grid" id="tools-grid"></div>
+            <div class="console-box mono" id="syntax-result" data-i18n="syntaxHint">Нажми «Проверить bash -n», чтобы проверить install.sh и скрипты в extras/ на ошибки синтаксиса.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. GIT & PUSH -->
+      <section class="tab-view" id="tab-git">
+        <div class="git-layout">
+          <div class="card git-files-panel">
+            <div class="card-header">
+              <h2><span data-i18n="gitChangedFiles">Изменённые файлы</span> (<span id="git-selected-count">0</span>)</h2>
+            </div>
+            <div class="git-controls">
+              <input type="text" id="git-filter" class="input" data-i18n-placeholder="gitFilterPh" placeholder="Фильтр по пути (напр. kitty, install)...">
+              <div class="btn-group">
+                <button class="btn btn-ghost btn-xs" id="btn-select-all" data-i18n="btnAll">Все</button>
+                <button class="btn btn-ghost btn-xs" id="btn-select-configs" data-i18n="btnNoImages">Без картинок</button>
+                <button class="btn btn-ghost btn-xs" id="btn-select-none" data-i18n="btnReset">Сброс</button>
+              </div>
+            </div>
+            <div class="file-list" id="git-files-list"></div>
+
+            <div class="push-box">
+              <input type="text" id="commit-message" class="input" data-i18n-placeholder="commitMsgPh" placeholder="Сообщение коммита (напр. Update kitty & install.sh)">
+              <div class="push-actions">
+                <button class="btn btn-outline" id="btn-check-secrets" data-i18n="btnScanSecrets">🛡 Скан секретов</button>
+                <button class="btn btn-primary" id="btn-push" data-i18n="btnPush">▲ Commit & Push</button>
+              </div>
+              <pre class="console-box mono hidden" id="git-console"></pre>
+            </div>
+          </div>
+
+          <div class="card diff-panel">
+            <div class="card-header">
+              <h2 class="mono" id="diff-filename">Выбери файл слева для просмотра Diff</h2>
+            </div>
+            <div class="diff-viewer mono" id="diff-content">
+              <div class="empty-state" data-i18n="diffEmptyPrompt">Кликни по любому файлу в списке, чтобы увидеть добавленные и удалённые строки.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ПАКЕТЫ ARCH -->
+      <section class="tab-view" id="tab-packages">
+        <div class="card pkg-toolbar">
+          <div class="pkg-counts" id="pkg-stats"></div>
+          <input type="text" id="pkg-filter" class="input pkg-search" data-i18n-placeholder="pkgSearchPh" placeholder="Поиск пакета...">
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="pkgNewTitle">Новые пакеты на ПК (не в dotfiles)</h2>
+              <span class="badge badge-yellow" id="pkg-missing-count">0</span>
+            </div>
+            <p class="muted small mb-12"><span data-i18n="pkgNewDesc">Программы, установленные через pacman явно, но ещё не записанные в</span> <code>packages-*.txt</code>.</p>
+            <div class="pkg-list" id="pkg-missing-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="pkgFlatpakTitle">Flatpak (не в dotfiles) & AUR</h2>
+              <span class="badge badge-indigo" id="pkg-flatpak-count">0</span>
+            </div>
+            <p class="muted small mb-12"><span data-i18n="pkgFlatpakDesc">Отслеживание Flatpak-приложений и сторонних/собранных пакетов</span> (<code>pacman -Qqm</code>).</p>
+            <div class="sub-heading" data-i18n="pkgFlatpakMissingLbl">Flatpak вне списка:</div>
+            <div class="pkg-list mb-16" id="pkg-flatpak-missing-list"></div>
+            <div class="sub-heading"><span data-i18n="pkgAurLbl">AUR / Собранные вручную</span> (<code>pacman -Qqm</code>):</div>
+            <div class="chip-wrap mb-16" id="pkg-aur-list"></div>
+            <div class="sub-heading" data-i18n="pkgNotInstLbl">Есть в репе, но не установлены тут:</div>
+            <div class="chip-wrap" id="pkg-not-installed-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. КОНФИГИ И БД SQLITE -->
+      <section class="tab-view" id="tab-tracked">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="trackedTitle">Отслеживаемые конфиги (SQLite CRUD)</h2>
+            </div>
+            <form id="form-tracked" class="tracked-form">
+              <input type="text" id="tr-name" class="input" data-i18n-placeholder="trNamePh" placeholder="Название (напр. SDDM)" required>
+              <select id="tr-cat" class="input">
+                <option value="Shell">Shell</option>
+                <option value="Terminal">Terminal</option>
+                <option value="Theme">Theme</option>
+                <option value="Browser">Browser</option>
+                <option value="Editor">Editor</option>
+                <option value="System" selected>System</option>
+              </select>
+              <input type="text" id="tr-local" class="input" data-i18n-placeholder="trLocalPh" placeholder="Путь в системе (напр. ~/.zshrc)" required>
+              <input type="text" id="tr-repo" class="input" data-i18n-placeholder="trRepoPh" placeholder="Путь в репе (напр. common/zsh/.zshrc)" required>
+              <input type="text" id="tr-note" class="input span-2" data-i18n-placeholder="trNotePh" placeholder="Заметка (для чего этот конфиг)">
+              <button type="submit" class="btn btn-primary span-2" data-i18n="btnAddDb">+ Добавить в базу SQLite</button>
+            </form>
+            <div class="tracked-list" id="tracked-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="historyTitle">Журнал операций (SQLite Audit Log)</h2>
+            </div>
+            <div class="history-list" id="history-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модалка пути репозитория -->
+  <div class="modal-backdrop hidden" id="modal-repo">
+    <div class="modal card">
+      <h3 data-i18n="modalRepoTitle">Путь к репозиторию Dotfiles</h3>
+      <p class="muted small mb-12" data-i18n="modalRepoDesc">Укажи локальную папку, где лежит твой .git репозиторий:</p>
+      <input type="text" id="input-repo-path" class="input mb-12">
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="btn-cancel-repo" data-i18n="btnCancel">Отмена</button>
+        <button class="btn btn-primary" id="btn-save-repo" data-i18n="btnSave">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка предупреждения о секретах -->
+  <div class="modal-backdrop hidden" id="modal-secrets">
+    <div class="modal card modal-danger">
+      <h3 class="red" data-i18n="modalSecTitle">⚠ Найдены возможные секреты перед Push!</h3>
+      <p class="muted small mb-12" data-i18n="modalSecDesc">Не отправляй токены, пароли и приватные ключи в публичный репозиторий:</p>
+      <div class="secrets-list mono mb-12" id="secrets-list"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btn-cancel-secrets" data-i18n="btnCancelPush">Отменить Push</button>
+        <button class="btn btn-danger" id="btn-force-push" data-i18n="btnForcePush">Всё равно отправить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
