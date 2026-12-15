@@ -12,7 +12,7 @@ const state = {
 
 const DICT = {
   ru: {
-    brandSub: "Arch Total Black",
+    brandSub: "Dotfiles Manager",
     navOverview: "Обзор & Stow",
     navGit: "Git & Push",
     navPackages: "Пакеты Arch",
@@ -115,7 +115,7 @@ const DICT = {
     noCommits: "Нет коммитов",
   },
   en: {
-    brandSub: "Arch Total Black",
+    brandSub: "Dotfiles Manager",
     navOverview: "Overview & Stow",
     navGit: "Git & Push",
     navPackages: "Arch Packages",
