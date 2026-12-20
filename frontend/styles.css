@@ -1,23 +1,24 @@
 :root {
   --bg: #000000;
-  --surface: #080a0e;
-  --surface-2: #0c0e12;
-  --surface-hover: #12161c;
-  --border: #181d25;
+  --surface: #070b0e;
+  --surface-2: #0d1115;
+  --surface-hover: #13181c;
+  --border: #1b2127;
   --text: #f2f2f2;
-  --muted: #8a8f98;
-  --blue: #3890ff;
-  --blue-bg: #0d223d;
-  --green: #4ade9c;
-  --green-bg: rgba(74, 222, 156, 0.12);
-  --red: #ff7582;
-  --red-bg: rgba(255, 117, 130, 0.12);
-  --yellow: #e8ca93;
-  --yellow-bg: rgba(232, 202, 147, 0.12);
-  --cyan: #56d4dd;
-  --cyan-bg: rgba(86, 212, 221, 0.12);
-  --indigo: #a39eff;
-  --indigo-bg: rgba(163, 158, 255, 0.12);
+  --muted: #8e969f;
+  --blue: #299ff4;
+  --blue-btn: #0079c3;
+  --blue-bg: #021f35;
+  --green: #67cd87;
+  --green-bg: rgba(103, 205, 135, 0.12);
+  --red: #f6787f;
+  --red-bg: rgba(246, 120, 127, 0.12);
+  --yellow: #e7c275;
+  --yellow-bg: rgba(231, 194, 117, 0.12);
+  --cyan: #46ccda;
+  --cyan-bg: rgba(70, 204, 218, 0.12);
+  --indigo: #909df2;
+  --indigo-bg: rgba(144, 157, 242, 0.12);
   --radius: 10px;
 }
 
@@ -98,7 +99,7 @@ code { background: var(--surface-2); border: 1px solid var(--border); padding: 1
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-sm { padding: 6px 10px; font-size: 12px; }
 .btn-xs { padding: 4px 8px; font-size: 11px; }
-.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary { background: var(--blue-btn); color: #fff; }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
 .btn-outline { background: var(--surface-2); border-color: var(--border); }
 .btn-outline:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
