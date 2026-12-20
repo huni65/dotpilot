@@ -56,7 +56,7 @@ code { background: var(--surface-2); border: 1px solid var(--border); padding: 1
 .footer-actions { display: flex; gap: 6px; }
 .footer-actions > * { flex: 1; text-align: center; text-decoration: none; }
 
-.main-content { padding: 20px 26px 40px; max-width: 1440px; width: 100%; }
+.main-content { padding: 20px 26px 40px; max-width: 1920px; width: 100%; margin: 0 auto; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .page-title { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
 .topbar-actions { display: flex; align-items: center; gap: 10px; }
