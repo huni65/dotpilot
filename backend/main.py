@@ -1,22 +1,31 @@
+import io
+import json
 import os
 import re
 import sqlite3
 import subprocess
+import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from backend.converters import build_gost_outputs, clean_chat_content, get_converter_status
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 DB_PATH = BASE_DIR / "dotpilot.db"
 DEFAULT_REPO = Path.home() / ".local" / "share" / "dotfiles"
 
-app = FastAPI(title="DotPilot API", version="1.0.0")
+MAX_CHAT_BYTES = 50 * 1024 * 1024
+MAX_MD_TOTAL_BYTES = 100 * 1024 * 1024
+
+app = FastAPI(title="DotPilot API", version="2.0.0")
 
 SECRET_PATTERNS = [
     ("API Key / Token / Password", re.compile(r'(?i)\b(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|private[_-]?key)\s*[:=]\s*["\']?[^\s"\']{4,}')),
@@ -41,9 +50,9 @@ SEED_TRACKED = [
     ("Kitty Terminal", "~/.config/kitty/kitty.conf", "common/kitty/.config/kitty/kitty.conf", "Terminal", "Базовый конфиг терминала + theme.conf"),
     ("Total Black Palette", "~/.config/kitty/theme.conf", "extras/total-black/kitty-theme.conf", "Theme", "Палитра #000000 + #3890ff"),
     ("Fastfetch", "~/.config/fastfetch/config.jsonc", "common/fastfetch/.config/fastfetch/config.jsonc", "Terminal", "Компактный вывод инфы о системе"),
-    ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "Отключён RFP, BetterFox твики"),
-    ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland и пароль-менеджер"),
-    ("Code OSS Settings", "~/.config/Code - OSS/User/settings.json", "common/code/settings.json", "Editor", "Настройки редактора и Fluent OLED"),
+    ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "Отключены RFP и QUIC, BetterFox твики"),
+    ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland и отключение QUIC"),
+    ("zapret2 Strategy", "/opt/zapret2/config", "extras/zapret2/strategy.conf", "System", "Личная стратегия обхода DPI"),
     ("Installer Script", "~/.local/share/dotfiles/install.sh", "install.sh", "System", "Главный установщик для ПК и ноута"),
 ]
 
@@ -119,8 +128,7 @@ def get_repo_dir() -> Path:
     conn = get_db()
     try:
         row = conn.execute("SELECT value FROM settings WHERE key = 'repo_path'").fetchone()
-        p = Path(row["value"]).expanduser() if row else DEFAULT_REPO
-        return p
+        return Path(row["value"]).expanduser() if row else DEFAULT_REPO
     finally:
         conn.close()
 
@@ -131,6 +139,12 @@ def resolve_repo_file(rel_path: str) -> Path:
     if target != base and base not in target.parents:
         raise HTTPException(status_code=400, detail="Недопустимый путь к файлу")
     return target
+
+
+def content_disposition(filename: str) -> str:
+    ascii_fallback = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("_") or "download"
+    encoded = quote(filename, safe="")
+    return f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded}'
 
 
 def run_cmd(cmd: List[str], cwd: Optional[Path] = None, timeout: int = 25) -> dict:
@@ -214,7 +228,7 @@ class RepoSettingRequest(BaseModel):
 def serve_index():
     index_file = FRONTEND_DIR / "index.html"
     if not index_file.exists():
-        return {"message": "DotPilot API работает! Переходи ко 2-му шагу для установки интерфейса."}
+        return {"message": "DotPilot API работает! Загрузи frontend/."}
     return FileResponse(index_file)
 
 
@@ -249,8 +263,7 @@ def api_overview():
         for rel in rel_targets:
             p = home / rel
             if p.is_symlink():
-                target_str = str(p.resolve())
-                if str(repo.resolve()) in target_str:
+                if str(repo.resolve()) in str(p.resolve()):
                     linked = True
                     checked_path = f"~/{rel}"
                     break
@@ -282,7 +295,144 @@ def api_overview():
         "kitty_total_black": kitty_theme_active,
         "stow": stow_status,
         "tools": tools,
+        "converters": get_converter_status(),
     }
+
+
+@app.get("/api/converters/status")
+def api_converters_status():
+    return get_converter_status()
+
+
+@app.post("/api/convert/chat/preview")
+async def api_convert_chat_preview(
+    file: UploadFile = File(...),
+    fmt: str = Form("auto"),
+    strip_thoughts: bool = Form(True),
+    include_system: bool = Form(False),
+    chunk_kb: int = Form(400),
+):
+    raw = await file.read()
+    if len(raw) > MAX_CHAT_BYTES:
+        raise HTTPException(status_code=413, detail="Файл больше 50 МБ")
+    res = clean_chat_content(raw, fmt=fmt, strip_thoughts=strip_thoughts, include_system=include_system, chunk_kb=chunk_kb)
+    res.pop("full_text", None)
+    res.pop("parts", None)
+    return res
+
+
+@app.post("/api/convert/chat/download")
+async def api_convert_chat_download(
+    file: UploadFile = File(...),
+    fmt: str = Form("auto"),
+    strip_thoughts: bool = Form(True),
+    include_system: bool = Form(False),
+    chunk_kb: int = Form(400),
+):
+    raw = await file.read()
+    if len(raw) > MAX_CHAT_BYTES:
+        raise HTTPException(status_code=413, detail="Файл больше 50 МБ")
+    res = clean_chat_content(raw, fmt=fmt, strip_thoughts=strip_thoughts, include_system=include_system, chunk_kb=chunk_kb)
+    stem = Path(file.filename or "chat").stem
+    stem = re.sub(r'[\\/:*?"<>|]+', "_", stem).strip() or "chat"
+
+    if res["parts_count"] <= 1:
+        out_name = f"{stem}_clean.txt"
+        log_action("CONV_CHAT", f"{file.filename} ({res['format_label']}) -> {out_name} (-{res['saved_pct']}%)")
+        return Response(
+            content=res["full_text"].encode("utf-8"),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": content_disposition(out_name)},
+        )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("full_clean.txt", res["full_text"].encode("utf-8"))
+        for idx, part in enumerate(res["parts"], 1):
+            zf.writestr(f"part_{idx}.txt", part.encode("utf-8"))
+    out_name = f"{stem}_clean_{res['parts_count']}parts.zip"
+    log_action("CONV_CHAT", f"{file.filename} ({res['format_label']}) -> {res['parts_count']} частей (-{res['saved_pct']}%)")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": content_disposition(out_name)},
+    )
+
+
+@app.post("/api/convert/md/download")
+async def api_convert_md_download(
+    files: List[UploadFile] = File(...),
+    rel_paths: Optional[str] = Form(None),
+    output_mode: str = Form("docx"),
+    strip_hr: bool = Form(True),
+    body_font_pt: float = Form(14.0),
+    line_spacing: float = Form(1.5),
+    code_font_pt: float = Form(10.0),
+    max_img_cm: float = Form(15.5),
+):
+    if output_mode not in ("docx", "pdf", "both"):
+        raise HTTPException(status_code=400, detail="Неверный формат вывода")
+
+    parsed_paths: List[str] = []
+    if rel_paths:
+        try:
+            parsed_paths = json.loads(rel_paths)
+        except Exception:
+            parsed_paths = []
+
+    loaded: List[Tuple[str, bytes]] = []
+    total_size = 0
+    for idx, uf in enumerate(files):
+        data = await uf.read()
+        total_size += len(data)
+        if total_size > MAX_MD_TOTAL_BYTES:
+            raise HTTPException(status_code=413, detail="Общий размер файлов превышает 100 МБ")
+        rp = parsed_paths[idx] if idx < len(parsed_paths) and isinstance(parsed_paths[idx], str) else (uf.filename or "document.md")
+        loaded.append((rp, data))
+
+    try:
+        results, warnings = build_gost_outputs(
+            loaded,
+            output_mode=output_mode,
+            strip_hr=strip_hr,
+            body_font_pt=max(9.0, min(18.0, body_font_pt)),
+            line_spacing=max(1.0, min(2.0, line_spacing)),
+            code_font_pt=max(7.0, min(14.0, code_font_pt)),
+            max_img_cm=max(6.0, min(16.5, max_img_cm)),
+        )
+    except RuntimeError as e:
+        log_action("CONV_MD", str(e), "error")
+        raise HTTPException(status_code=503, detail=str(e))
+
+    warn_hdr = quote(json.dumps(warnings, ensure_ascii=False), safe="")
+
+    if len(results) == 1:
+        out_name, out_bytes = results[0]
+        media = "application/pdf" if out_name.endswith(".pdf") else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        log_action("CONV_MD", f"Собран {out_name}" + (f" (предупреждений: {len(warnings)})" if warnings else ""))
+        return Response(
+            content=out_bytes,
+            media_type=media,
+            headers={
+                "Content-Disposition": content_disposition(out_name),
+                "X-Dotpilot-Warnings": warn_hdr,
+            },
+        )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, data in results:
+            zf.writestr(name, data)
+    out_name = "gost_documents.zip"
+    log_action("CONV_MD", f"Собрано файлов: {len(results)} -> {out_name}")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": content_disposition(out_name),
+            "X-Dotpilot-Warnings": warn_hdr,
+        },
+    )
 
 
 @app.post("/api/settings/repo")
@@ -319,9 +469,8 @@ def api_git_diff(path: str = Query(...)):
 
     if target.is_file():
         with open(target, "rb") as f:
-            chunk = f.read(1024)
-        if b"\x00" in chunk:
-            return {"path": path, "binary": True, "diff": "[Бинарный файл — текстовый diff недоступен]"}
+            if b"\x00" in f.read(1024):
+                return {"path": path, "binary": True, "diff": "[Бинарный файл — текстовый diff недоступен]"}
 
     staged = run_cmd(["git", "diff", "--cached", "--", path], cwd=repo)["out"]
     unstaged = run_cmd(["git", "diff", "--", path], cwd=repo)["out"]
@@ -472,7 +621,7 @@ def api_packages():
 @app.post("/api/packages/add")
 def api_packages_add(req: PackageAddRequest):
     pkg = req.package.strip()
-    if not pkg or not re.match(r'^[A-Za-z0-9@._+-]+$', pkg):
+    if not pkg or not re.match(r"^[A-Za-z0-9@._+-]+$", pkg):
         raise HTTPException(status_code=400, detail="Некорректное имя пакета")
 
     targets = {

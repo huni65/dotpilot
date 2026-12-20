@@ -1,5 +1,6 @@
 const state = {
   lang: localStorage.getItem("dotpilot_lang") || "ru",
+  guideOpen: localStorage.getItem("dotpilot_guide") !== "0",
   activeTab: "overview",
   gitFiles: [],
   selectedPaths: new Set(),
@@ -7,221 +8,354 @@ const state = {
   packagesData: null,
   syntaxTested: false,
   syntaxOk: false,
-  syntaxText: "",
+  chatFile: null,
+  chatPreviewText: "",
+  mdFiles: [],
 };
 
 const DICT = {
   ru: {
     brandSub: "Dotfiles Manager",
-    navOverview: "Обзор & Stow",
-    navGit: "Git & Push",
-    navPackages: "Пакеты Arch",
-    navTracked: "Конфиги & БД",
+    navOverview: "Главная",
+    navGit: "Сохранить в Git",
+    navConvert: "Конвертер",
+    navPackages: "Программы",
+    navTracked: "Памятка & Лог",
     lblBranch: "Ветка:",
-    lblScheme: "Схема:",
-    btnEditRepo: "Путь репы",
-    btnApiDocs: "API Docs ↗",
-    refreshAll: "↻ Обновить всё",
-    titleOverview: "Обзор системы и репозитория",
-    titleGit: "Git Diff & Push на GitHub",
-    titlePackages: "Синхронизация пакетов Arch и Flatpak",
-    titleTracked: "Отслеживаемые конфиги и история (SQLite)",
-    statBranch: "Ветка Git / Remote",
-    statChanges: "Незапушенных файлов",
-    statTheme: "Тема Plasma / Kitty",
-    statPackages: "Установлено в Arch",
-    stowTitle: "Симлинки GNU Stow",
-    stowSub: "Связь с домашней папкой ~",
-    toolsTitle: "Утилиты и проверка скриптов",
-    btnCheckSyntax: "Проверить bash -n",
-    syntaxHint: "Нажми «Проверить bash -n», чтобы проверить install.sh и скрипты в extras/ на ошибки синтаксиса.",
+    lblScheme: "Тема:",
+    btnEditRepo: "Папка репы",
+    btnApiDocs: "API ↗",
+    refreshAll: "↻ Обновить",
+    titleOverview: "Главная",
+    titleGit: "Сохранить изменения в Git",
+    titleConvert: "Конвертер чатов ИИ и ГОСТ-документов",
+    titlePackages: "Программы на ПК и в dotfiles",
+    titleTracked: "Памятка конфигов и история действий",
+    statChanges: "Несохранённых файлов",
+    statBranch: "Git-ветка",
+    statTheme: "Тема системы",
+    statPackages: "Программ на ПК",
+    bannerClean: "Всё чисто — все конфиги синхронизированы с GitHub.",
+    bannerDirty: "Есть несохранённые правки:",
+    bannerGoGit: "Перейти к сохранению →",
+    guideTitle: "Коротко: зачем какая вкладка",
+    guideHide: "Свернуть",
+    guideShow: "Показать",
+    gGitTitle: "Сохранить в Git",
+    gGitDesc: "Поменял конфиг — зайди сюда, глянь что изменилось и отправь на GitHub. Пароли проверятся сами.",
+    gConvTitle: "Конвертер",
+    gConvDesc: "Перетащи экспорт чата ИИ (почистить от лишнего и токенов) или .md отчёт (собрать по ГОСТ в DOCX/PDF).",
+    gPkgTitle: "Программы",
+    gPkgDesc: "Поставил новую программу — добавь её в список dotfiles одной кнопкой, чтобы не забыть при переустановке.",
+    gTrackTitle: "Памятка & Лог",
+    gTrackDesc: "Твоя шпаргалка, где какой конфиг лежит, плюс история всех действий и конвертаций.",
+    stowTitle: "Связь конфигов с dotfiles",
+    stowSub: "Зелёный — правки в системе сразу попадают в папку репозитория",
+    toolsTitle: "Скрипты и проверка",
+    toolsSub: "Проверка, что установщики не сломаны по синтаксису",
+    btnCheckSyntax: "Проверить скрипты",
+    syntaxHint: "Нажми «Проверить скрипты» после правок install.sh, zapret-update или helium-update.",
+    step1: "Отметь файлы галочками",
+    step2: "Напиши пару слов о правках",
+    step3: "Нажми «Отправить» (секреты проверятся сами)",
     gitChangedFiles: "Изменённые файлы",
-    gitFilterPh: "Фильтр по пути (напр. kitty, install)...",
+    gitFilterPh: "Поиск файла (например kitty, install)...",
     btnAll: "Все",
-    btnNoImages: "Без картинок",
-    btnReset: "Сброс",
-    commitMsgPh: "Сообщение коммита (напр. Update kitty & install.sh)",
-    btnScanSecrets: "🛡 Скан секретов",
-    btnPush: "▲ Commit & Push",
-    diffPickPrompt: "Выбери файл слева для просмотра Diff",
-    diffEmptyPrompt: "Кликни по любому файлу в списке, чтобы увидеть добавленные и удалённые строки.",
-    pkgSearchPh: "Поиск пакета...",
-    pkgNewTitle: "Новые пакеты на ПК (не в dotfiles)",
-    pkgNewDesc: "Программы, установленные через pacman явно, но ещё не записанные в",
-    pkgFlatpakTitle: "Flatpak (не в dotfiles) & AUR",
-    pkgFlatpakDesc: "Отслеживание Flatpak-приложений и сторонних/собранных пакетов",
+    btnNoImages: "Только конфиги",
+    btnReset: "Снять",
+    commitMsgPh: "Что поменял? (напр. Обновил тему kitty)",
+    btnScanSecrets: "🛡 Проверить секреты",
+    btnPush: "▲ Отправить на GitHub",
+    diffPickPrompt: "Выбери файл слева",
+    diffEmptyPrompt: "Нажми на любой файл слева: зелёным будет показано, что добавилось, красным — что удалилось.",
+    convTabChat: "Чат ИИ → Чистый текст",
+    convTabMd: "Markdown → ГОСТ DOCX / PDF",
+    chatTitle: "Чистка экспорта чатов ИИ",
+    chatSub: "Google AI Studio, ChatGPT, Claude, DeepSeek / Ollama JSON или обычный .txt / .md",
+    chatDropTitle: "Перетащи файл чата сюда или нажми для выбора",
+    chatDropHint: "До 50 МБ • обработка идёт локально, ничего не уходит в сеть",
+    chatFmtLbl: "Формат",
+    optAuto: "Определить автоматически",
+    optPlain: "Обычный текст / Markdown",
+    chatChunkLbl: "Делить на части",
+    opt400: "По 400 КБ (рекомендуется)",
+    optNoSplit: "Одним файлом",
+    chkThoughts: "Убрать размышления ИИ (экономит много токенов)",
+    chkSystem: "Оставить system prompt",
+    btnChatDownload: "Скачать результат",
+    btnChatCopy: "Копировать превью",
+    chatResultTitle: "Статистика и предпросмотр",
+    chatWaitFile: "Загрузи файл слева — здесь сразу появится экономия токенов и начало чистого диалога.",
+    mdTitle: "Сборка ГОСТ DOCX / PDF из Markdown",
+    mdSub: "A4, поля 30/15/20/20 мм, Times New Roman 14 pt, умные таблицы, Courier New для кода и нумерация страниц",
+    mdDropTitle: "Перетащи .md файлы, картинки или .zip архив с отчётом",
+    mdDropHint: "Если в отчёте есть картинки — добавь их сюда вместе с .md или закинь общим .zip",
+    btnMdBuild: "Собрать документ",
+    btnMdPickDir: "Выбрать папку",
+    mdSettingsTitle: "Параметры оформления",
+    mdOutLbl: "Что скачать",
+    optBoth: "DOCX + PDF (архив .zip)",
+    mdBodyPtLbl: "Шрифт текста (pt)",
+    mdLineSpLbl: "Интервал",
+    mdCodePtLbl: "Шрифт кода (pt)",
+    mdMaxImgLbl: "Макс. ширина картинок (см)",
+    chkStripHr: "Убирать лишние линии «---» (кроме блоков кода)",
+    mdNote: "Совет: если внутри .md указано images/fig1.png, просто положи папку images и .md в один .zip и перетащи его сюда — все картинки встроятся и подожмутся под ширину страницы автоматически.",
+    pkgSearchPh: "Поиск программы...",
+    pkgLegend: "Куда добавлять:",
+    pkgLegendCommon: "нужно и на ПК, и на ноуте",
+    pkgLegendExtra: "тяжёлое по желанию (Steam, Code, виртуалки)",
+    pkgLegendFlatpak: "Flatpak-приложения",
+    pkgNewTitle: "Есть на ПК, но нет в dotfiles",
+    pkgFlatpakTitle: "Flatpak & сторонние пакеты",
     pkgFlatpakMissingLbl: "Flatpak вне списка:",
-    pkgAurLbl: "AUR / Собранные вручную",
-    pkgNotInstLbl: "Есть в репе, но не установлены тут:",
-    trackedTitle: "Отслеживаемые конфиги (SQLite CRUD)",
-    trNamePh: "Название (напр. SDDM)",
-    trLocalPh: "Путь в системе (напр. ~/.zshrc)",
-    trRepoPh: "Путь в репе (напр. common/zsh/.zshrc)",
-    trNotePh: "Заметка (для чего этот конфиг)",
-    btnAddDb: "+ Добавить в базу SQLite",
-    historyTitle: "Журнал операций (SQLite Audit Log)",
-    modalRepoTitle: "Путь к репозиторию Dotfiles",
-    modalRepoDesc: "Укажи локальную папку, где лежит твой .git репозиторий:",
+    pkgAurLbl: "AUR / Собрано вручную",
+    pkgNotInstLbl: "Есть в dotfiles, но здесь не стоит:",
+    trackedTitle: "Памятка конфигов",
+    trackedSub: "Список важных файлов, чтобы не забыть где что лежит (хранится в SQLite)",
+    trNamePh: "Название (напр. zapret2)",
+    trLocalPh: "Файл в системе (напр. ~/.zshrc)",
+    trRepoPh: "В папке dotfiles (напр. common/zsh/.zshrc)",
+    trNotePh: "Короткая заметка",
+    btnAddDb: "+ Добавить в памятку",
+    historyTitle: "История действий",
+    historySub: "Последние пуши, проверки, добавления пакетов и конвертации",
+    modalRepoTitle: "Папка с репозиторием Dotfiles",
+    modalRepoDesc: "Укажи путь, где лежит твой .git репозиторий:",
     btnCancel: "Отмена",
     btnSave: "Сохранить",
-    modalSecTitle: "⚠ Найдены возможные секреты перед Push!",
-    modalSecDesc: "Не отправляй токены, пароли и приватные ключи в публичный репозиторий:",
-    btnCancelPush: "Отменить Push",
+    modalSecTitle: "⚠ Найдены возможные секреты!",
+    modalSecDesc: "Не отправляй токены, пароли и ключи в открытый GitHub:",
+    btnCancelPush: "Отменить отправку",
     btnForcePush: "Всё равно отправить",
-    kittyTotalBlack: "Kitty: Total Black (theme.conf)",
-    kittyBreeze: "Kitty: Базовый Breeze Dark",
-    stowLinked: "Symlink OK",
-    stowPlain: "Обычный файл",
+    kittyTotalBlack: "Kitty: Total Black",
+    kittyBreeze: "Kitty: Breeze Dark",
+    stowLinked: "Привязано",
+    stowPlain: "Отдельный файл",
     stowMissing: "Нет",
-    toolReady: "Готово",
+    toolReady: "Есть",
     toolMissing: "Нет",
     checkingSyntax: "Проверяю bash -n ...",
-    syntaxOkMsg: "Все скрипты прошли проверку bash -n без ошибок!",
-    syntaxOkToast: "Скрипты без ошибок!",
-    syntaxErrToast: "Найдены ошибки синтаксиса",
-    gitClean: "Рабочее дерево чистое — изменений нет!",
+    syntaxOkMsg: "Все скрипты прошли проверку без ошибок!",
+    syntaxOkToast: "Скрипты в порядке!",
+    syntaxErrToast: "Найдены ошибки в скриптах",
+    gitClean: "Изменений нет — всё сохранено!",
     gitNothingFound: "Ничего не найдено",
-    diffLoading: "Загружаю diff...",
+    diffLoading: "Загружаю...",
     diffNoText: "Нет текстовых различий",
-    pickFilesFirst: "Сначала выбери файлы галочками",
-    pickFileOne: "Выбери хотя бы один файл",
-    enterCommitMsg: "Напиши сообщение коммита",
-    noSecretsToast: "Утечек и секретов не найдено!",
-    pushingLog: "Выполняю git add, commit & push...",
-    pushOkLog: "Успешно отправлено на GitHub!",
-    pushOkToast: "Успешно запушено на GitHub!",
-    pushErrToast: "Ошибка при Push",
-    pkgAllSynced: "Все явные пакеты синхронизированы!",
-    fpAllSynced: "Все Flatpak-приложения уже в списке!",
+    pickFilesFirst: "Сначала отметь файлы галочками",
+    pickFileOne: "Отметь хотя бы один файл",
+    enterCommitMsg: "Напиши пару слов о правках",
+    noSecretsToast: "Секретов не найдено!",
+    pushingLog: "Отправляю на GitHub...",
+    pushOkLog: "Готово, изменения на GitHub!",
+    pushOkToast: "Отправлено на GitHub!",
+    pushErrToast: "Ошибка отправки",
+    pkgAllSynced: "Все программы уже записаны в dotfiles!",
+    fpAllSynced: "Все Flatpak уже в списке!",
     none: "Нет",
     allInstalled: "Всё установлено",
     addedTo: "Добавлено в",
     statTotalPacman: "Всего pacman:",
     statExplicit: "Явных:",
-    statAur: "AUR/Локальных:",
-    statInRepo: "В репе:",
+    statAur: "AUR:",
+    statInRepo: "В dotfiles:",
     pkgExplicitSub: "явн.",
-    pkgSystemSub: "pacman + flatpak",
-    badgeSymlink: "Symlink",
-    badgeLocalOk: "Файл на месте",
-    badgeLocalMissing: "Нет локально",
+    badgeSymlink: "Связан",
+    badgeLocalOk: "Есть",
+    badgeLocalMissing: "Нет",
     btnDelete: "Удалить",
     lblSystem: "Система:",
-    lblRepo: "Репа:",
-    deletedFromDb: "Удалено из БД",
-    savedToDb: "Конфиг сохранён в SQLite!",
-    repoUpdated: "Путь к репозиторию обновлён",
-    refreshed: "Данные обновлены",
+    lblRepo: "Dotfiles:",
+    deletedFromDb: "Удалено",
+    savedToDb: "Добавлено в памятку!",
+    repoUpdated: "Путь обновлён",
+    refreshed: "Обновлено",
     noCommits: "Нет коммитов",
+    chatFmtBadge: "Формат:",
+    chatSaved: "Экономия:",
+    chatTokens: "Токенов:",
+    chatParts: "Частей:",
+    chatWorking: "Обрабатываю файл...",
+    chatCopied: "Превью скопировано!",
+    mdBuilding: "Собираю документ...",
+    mdDone: "Документ готов!",
+    mdWarnTitle: "Предупреждения при сборке:",
   },
   en: {
     brandSub: "Dotfiles Manager",
-    navOverview: "Overview & Stow",
-    navGit: "Git & Push",
-    navPackages: "Arch Packages",
-    navTracked: "Configs & DB",
+    navOverview: "Home",
+    navGit: "Save to Git",
+    navConvert: "Converter",
+    navPackages: "Packages",
+    navTracked: "Notes & Log",
     lblBranch: "Branch:",
-    lblScheme: "Scheme:",
+    lblScheme: "Theme:",
     btnEditRepo: "Repo path",
-    btnApiDocs: "API Docs ↗",
-    refreshAll: "↻ Refresh all",
-    titleOverview: "System & Repository Overview",
-    titleGit: "Git Diff & Push to GitHub",
-    titlePackages: "Arch & Flatpak Package Sync",
-    titleTracked: "Tracked Configs & Audit Log (SQLite)",
-    statBranch: "Git Branch / Remote",
-    statChanges: "Uncommitted Changes",
-    statTheme: "Plasma / Kitty Theme",
-    statPackages: "Installed on Arch",
-    stowTitle: "GNU Stow Symlinks",
-    stowSub: "Symlinks in home directory ~",
-    toolsTitle: "Tools & Script Validation",
-    btnCheckSyntax: "Check bash -n",
-    syntaxHint: "Click «Check bash -n» to validate install.sh and extras/ scripts for syntax errors.",
+    btnApiDocs: "API ↗",
+    refreshAll: "↻ Refresh",
+    titleOverview: "Home",
+    titleGit: "Save Changes to Git",
+    titleConvert: "AI Chat & GOST Document Converter",
+    titlePackages: "System & dotfiles Packages",
+    titleTracked: "Config Notes & Activity Log",
+    statChanges: "Unsaved Files",
+    statBranch: "Git Branch",
+    statTheme: "System Theme",
+    statPackages: "Installed Apps",
+    bannerClean: "Everything is clean — all configs are synced with GitHub.",
+    bannerDirty: "Unsaved changes found:",
+    bannerGoGit: "Review & save →",
+    guideTitle: "Quick guide: what each tab does",
+    guideHide: "Hide",
+    guideShow: "Show",
+    gGitTitle: "Save to Git",
+    gGitDesc: "Edited a config? Inspect the diff here and push to GitHub. Secrets are scanned automatically.",
+    gConvTitle: "Converter",
+    gConvDesc: "Drop an AI chat export (strip noise & tokens) or Markdown report (build GOST DOCX/PDF).",
+    gPkgTitle: "Packages",
+    gPkgDesc: "Installed a new app? Add it to your dotfiles list in one click for future reinstalls.",
+    gTrackTitle: "Notes & Log",
+    gTrackDesc: "Cheat-sheet of where important configs live, plus a log of actions and conversions.",
+    stowTitle: "Links to dotfiles",
+    stowSub: "Green means edits in ~ are stored directly inside the repo",
+    toolsTitle: "Scripts & Check",
+    toolsSub: "Verify shell scripts have no syntax errors",
+    btnCheckSyntax: "Check scripts",
+    syntaxHint: "Click «Check scripts» after editing install.sh, zapret-update or helium-update.",
+    step1: "Check files to include",
+    step2: "Write a short message",
+    step3: "Click «Push» (secrets are checked first)",
     gitChangedFiles: "Changed Files",
-    gitFilterPh: "Filter by path (e.g. kitty, install)...",
+    gitFilterPh: "Filter path (e.g. kitty, install)...",
     btnAll: "All",
-    btnNoImages: "No images",
+    btnNoImages: "Configs only",
     btnReset: "Clear",
-    commitMsgPh: "Commit message (e.g. Update kitty & install.sh)",
+    commitMsgPh: "What changed? (e.g. Update kitty theme)",
     btnScanSecrets: "🛡 Scan secrets",
-    btnPush: "▲ Commit & Push",
-    diffPickPrompt: "Select a file on the left to view Diff",
-    diffEmptyPrompt: "Click any file in the list to inspect added and removed lines.",
+    btnPush: "▲ Push to GitHub",
+    diffPickPrompt: "Select a file on the left",
+    diffEmptyPrompt: "Click any file on the left: green shows added lines, red shows removed lines.",
+    convTabChat: "AI Chat → Clean Text",
+    convTabMd: "Markdown → GOST DOCX / PDF",
+    chatTitle: "AI Chat Export Cleaner",
+    chatSub: "Google AI Studio, ChatGPT, Claude, DeepSeek / Ollama JSON or plain .txt / .md",
+    chatDropTitle: "Drop a chat file here or click to browse",
+    chatDropHint: "Up to 50 MB • processed strictly locally",
+    chatFmtLbl: "Format",
+    optAuto: "Auto-detect",
+    optPlain: "Plain Text / Markdown",
+    chatChunkLbl: "Split into parts",
+    opt400: "400 KB chunks (recommended)",
+    optNoSplit: "Single file",
+    chkThoughts: "Strip AI reasoning/thoughts (saves tokens)",
+    chkSystem: "Keep system prompt",
+    btnChatDownload: "Download result",
+    btnChatCopy: "Copy preview",
+    chatResultTitle: "Stats & Preview",
+    chatWaitFile: "Drop a file on the left to see token savings and a preview of the cleaned chat.",
+    mdTitle: "GOST DOCX / PDF Builder from Markdown",
+    mdSub: "A4, 30/15/20/20 mm margins, Times New Roman 14 pt, smart tables, Courier New code blocks, page numbers",
+    mdDropTitle: "Drop .md files, images, or a .zip bundle",
+    mdDropHint: "If your report uses images, include them alongside .md or upload a single .zip",
+    btnMdBuild: "Build document",
+    btnMdPickDir: "Pick folder",
+    mdSettingsTitle: "Formatting options",
+    mdOutLbl: "Output format",
+    optBoth: "DOCX + PDF (.zip archive)",
+    mdBodyPtLbl: "Body font (pt)",
+    mdLineSpLbl: "Line spacing",
+    mdCodePtLbl: "Code font (pt)",
+    mdMaxImgLbl: "Max image width (cm)",
+    chkStripHr: "Remove standalone «---» lines (outside code blocks)",
+    mdNote: "Tip: if your .md references images/fig1.png, zip the images folder and .md together and drop the .zip here — all images will embed and scale automatically.",
     pkgSearchPh: "Search package...",
-    pkgNewTitle: "New on PC (not in dotfiles)",
-    pkgNewDesc: "Packages installed explicitly via pacman, not yet listed in",
-    pkgFlatpakTitle: "Flatpak (not in dotfiles) & AUR",
-    pkgFlatpakDesc: "Tracking Flatpak apps and foreign/custom packages",
+    pkgLegend: "Where to add:",
+    pkgLegendCommon: "needed on both PC and laptop",
+    pkgLegendExtra: "optional heavy apps (Steam, Code, VMs)",
+    pkgLegendFlatpak: "Flatpak apps",
+    pkgNewTitle: "Installed here, missing in dotfiles",
+    pkgFlatpakTitle: "Flatpak & custom packages",
     pkgFlatpakMissingLbl: "Flatpak not in list:",
     pkgAurLbl: "AUR / Custom built",
     pkgNotInstLbl: "In dotfiles, not installed here:",
-    trackedTitle: "Tracked Configs (SQLite CRUD)",
-    trNamePh: "Name (e.g. SDDM)",
+    trackedTitle: "Config Notes",
+    trackedSub: "Cheat-sheet of key config paths stored in SQLite",
+    trNamePh: "Name (e.g. zapret2)",
     trLocalPh: "System path (e.g. ~/.zshrc)",
     trRepoPh: "Repo path (e.g. common/zsh/.zshrc)",
-    trNotePh: "Note (what this config does)",
-    btnAddDb: "+ Add to SQLite DB",
-    historyTitle: "Activity Log (SQLite Audit Log)",
+    trNotePh: "Short note",
+    btnAddDb: "+ Add note",
+    historyTitle: "Activity Log",
+    historySub: "Recent pushes, checks, package adds and conversions",
     modalRepoTitle: "Dotfiles Repository Path",
-    modalRepoDesc: "Enter the local directory containing your .git repository:",
+    modalRepoDesc: "Enter the directory containing your .git repository:",
     btnCancel: "Cancel",
     btnSave: "Save",
-    modalSecTitle: "⚠ Potential Secrets Detected Before Push!",
-    modalSecDesc: "Do not push tokens, passwords, or private keys to a public repository:",
-    btnCancelPush: "Cancel Push",
-    btnForcePush: "Push Anyway",
-    kittyTotalBlack: "Kitty: Total Black (theme.conf)",
-    kittyBreeze: "Kitty: Base Breeze Dark",
-    stowLinked: "Symlink OK",
+    modalSecTitle: "⚠ Potential Secrets Found!",
+    modalSecDesc: "Do not push tokens, passwords or private keys to GitHub:",
+    btnCancelPush: "Cancel push",
+    btnForcePush: "Push anyway",
+    kittyTotalBlack: "Kitty: Total Black",
+    kittyBreeze: "Kitty: Breeze Dark",
+    stowLinked: "Linked",
     stowPlain: "Plain file",
     stowMissing: "Missing",
     toolReady: "Ready",
     toolMissing: "Missing",
-    checkingSyntax: "Checking bash -n ...",
-    syntaxOkMsg: "All scripts passed bash -n with zero syntax errors!",
+    checkingSyntax: "Running bash -n ...",
+    syntaxOkMsg: "All scripts passed syntax check with no errors!",
     syntaxOkToast: "Scripts look clean!",
     syntaxErrToast: "Syntax errors found",
-    gitClean: "Working tree is clean — no changes!",
+    gitClean: "No changes — everything is saved!",
     gitNothingFound: "Nothing found",
-    diffLoading: "Loading diff...",
+    diffLoading: "Loading...",
     diffNoText: "No text differences",
-    pickFilesFirst: "Select at least one file first",
+    pickFilesFirst: "Check at least one file first",
     pickFileOne: "Select at least one file",
-    enterCommitMsg: "Enter a commit message",
-    noSecretsToast: "No secrets or leaks detected!",
-    pushingLog: "Running git add, commit & push...",
-    pushOkLog: "Successfully pushed to GitHub!",
+    enterCommitMsg: "Enter a short commit message",
+    noSecretsToast: "No secrets detected!",
+    pushingLog: "Pushing to GitHub...",
+    pushOkLog: "Done, pushed to GitHub!",
     pushOkToast: "Pushed to GitHub!",
     pushErrToast: "Push failed",
-    pkgAllSynced: "All explicit packages are synced!",
-    fpAllSynced: "All Flatpak apps are already tracked!",
+    pkgAllSynced: "All explicit packages are already tracked!",
+    fpAllSynced: "All Flatpak apps are already listed!",
     none: "None",
     allInstalled: "All installed",
     addedTo: "Added to",
     statTotalPacman: "Total pacman:",
     statExplicit: "Explicit:",
-    statAur: "AUR/Foreign:",
-    statInRepo: "In repo:",
+    statAur: "AUR:",
+    statInRepo: "In dotfiles:",
     pkgExplicitSub: "explicit",
-    pkgSystemSub: "pacman + flatpak",
-    badgeSymlink: "Symlink",
-    badgeLocalOk: "File exists",
-    badgeLocalMissing: "Missing locally",
+    badgeSymlink: "Linked",
+    badgeLocalOk: "Exists",
+    badgeLocalMissing: "Missing",
     btnDelete: "Delete",
     lblSystem: "System:",
-    lblRepo: "Repo:",
-    deletedFromDb: "Deleted from DB",
-    savedToDb: "Config saved to SQLite!",
-    repoUpdated: "Repository path updated",
-    refreshed: "Data refreshed",
+    lblRepo: "Dotfiles:",
+    deletedFromDb: "Deleted",
+    savedToDb: "Saved to notes!",
+    repoUpdated: "Repo path updated",
+    refreshed: "Refreshed",
     noCommits: "No commits",
+    chatFmtBadge: "Format:",
+    chatSaved: "Saved:",
+    chatTokens: "Tokens:",
+    chatParts: "Parts:",
+    chatWorking: "Processing file...",
+    chatCopied: "Preview copied!",
+    mdBuilding: "Building document...",
+    mdDone: "Document ready!",
+    mdWarnTitle: "Build warnings:",
   },
 };
 
 const TAB_TITLE_KEYS = {
   overview: "titleOverview",
   git: "titleGit",
+  convert: "titleConvert",
   packages: "titlePackages",
   tracked: "titleTracked",
 };
@@ -230,48 +364,18 @@ function t(key) {
   return (DICT[state.lang] && DICT[state.lang][key]) || DICT.ru[key] || key;
 }
 
-function applyLanguage(lang) {
-  state.lang = lang === "en" ? "en" : "ru";
-  localStorage.setItem("dotpilot_lang", state.lang);
-  document.documentElement.lang = state.lang;
-
-  document.querySelectorAll(".lang-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.lang === state.lang);
-  });
-
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const k = el.dataset.i18n;
-    if (k === "syntaxHint" && state.syntaxTested) return;
-    el.textContent = t(k);
-  });
-
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    el.placeholder = t(el.dataset.i18nPlaceholder);
-  });
-
-  document.getElementById("page-title").textContent = t(TAB_TITLE_KEYS[state.activeTab]);
-
-  if (!state.activeDiffPath) {
-    document.getElementById("diff-filename").textContent = t("diffPickPrompt");
-  }
-  if (state.syntaxTested && state.syntaxOk) {
-    document.getElementById("syntax-result").textContent = t("syntaxOkMsg");
-  }
-}
-
-document.querySelectorAll(".lang-btn").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    applyLanguage(btn.dataset.lang);
-    await refreshAll();
-  });
-});
-
 function esc(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function fmtBytes(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
 }
 
 function toast(msg, type = "info") {
@@ -288,23 +392,78 @@ async function api(url, opts = {}) {
     ...opts,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.detail || `HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
   return data;
 }
 
-document.querySelectorAll(".nav-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const tab = btn.dataset.tab;
-    state.activeTab = tab;
-    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-view").forEach((v) => v.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(`tab-${tab}`).classList.add("active");
-    document.getElementById("page-title").textContent = t(TAB_TITLE_KEYS[tab]);
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab-view").forEach((v) => v.classList.toggle("active", v.id === `tab-${tab}`));
+  document.getElementById("page-title").textContent = t(TAB_TITLE_KEYS[tab]);
+}
+
+function applyGuideState() {
+  document.getElementById("quick-guide").classList.toggle("hidden", !state.guideOpen);
+  document.getElementById("btn-toggle-guide").textContent = t(state.guideOpen ? "guideHide" : "guideShow");
+}
+
+function applyLanguage(lang) {
+  state.lang = lang === "en" ? "en" : "ru";
+  localStorage.setItem("dotpilot_lang", state.lang);
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.dataset.i18n;
+    if (k === "syntaxHint" && state.syntaxTested) return;
+    if (k === "chatDropTitle" && state.chatFile) return;
+    el.textContent = t(k);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  document.getElementById("page-title").textContent = t(TAB_TITLE_KEYS[state.activeTab]);
+  applyGuideState();
+  if (!state.activeDiffPath) document.getElementById("diff-filename").textContent = t("diffPickPrompt");
+  if (state.syntaxTested && state.syntaxOk) document.getElementById("syntax-result").textContent = t("syntaxOkMsg");
+}
+
+document.querySelectorAll(".lang-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    applyLanguage(btn.dataset.lang);
+    await refreshAll();
   });
 });
+
+document.querySelectorAll(".nav-btn").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+document.getElementById("btn-toggle-guide").addEventListener("click", () => {
+  state.guideOpen = !state.guideOpen;
+  localStorage.setItem("dotpilot_guide", state.guideOpen ? "1" : "0");
+  applyGuideState();
+});
+
+document.querySelectorAll(".subtab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.subtab;
+    document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".conv-pane").forEach((p) => p.classList.toggle("active", p.id === `conv-pane-${target}`));
+  });
+});
+
+function renderConvDeps(c) {
+  if (!c) return;
+  const bar = document.getElementById("conv-deps-bar");
+  const item = (lbl, ok) => `<span class="badge ${ok ? "badge-green" : "badge-red"}">${esc(lbl)}: ${ok ? "OK" : "NO"}</span>`;
+  bar.innerHTML = [
+    item("pandoc", c.pandoc),
+    item("python-docx", c.python_docx),
+    item("python-multipart", c.python_multipart),
+    item("LibreOffice PDF", c.libreoffice),
+  ].join("");
+}
 
 async function loadOverview() {
   const d = await api("/api/overview");
@@ -316,6 +475,16 @@ async function loadOverview() {
   document.getElementById("sb-theme-badge").textContent = schemeText;
   document.getElementById("input-repo-path").value = d.repo_path;
 
+  const banner = document.getElementById("ov-status-banner");
+  if (d.changes_count > 0) {
+    banner.className = "status-banner has-changes";
+    banner.innerHTML = `<span>${esc(t("bannerDirty"))} <strong class="mono accent">${d.changes_count}</strong></span><button class="btn btn-primary btn-sm" id="btn-goto-git">${esc(t("bannerGoGit"))}</button>`;
+    banner.querySelector("#btn-goto-git").addEventListener("click", () => switchTab("git"));
+  } else {
+    banner.className = "status-banner";
+    banner.innerHTML = `<span>${esc(t("bannerClean"))}</span>`;
+  }
+
   document.getElementById("ov-branch").textContent = d.branch;
   document.getElementById("ov-remote").textContent = d.remote;
   document.getElementById("ov-changes").textContent = d.changes_count;
@@ -324,40 +493,27 @@ async function loadOverview() {
   document.getElementById("ov-theme").textContent = schemeText;
   document.getElementById("ov-kitty-state").textContent = d.kitty_total_black ? t("kittyTotalBlack") : t("kittyBreeze");
 
-  const stowHtml = d.stow.map((s) => {
+  document.getElementById("stow-grid").innerHTML = d.stow.map((s) => {
     const badge =
       s.state === "linked"
         ? `<span class="badge badge-green">${esc(t("stowLinked"))}</span>`
         : s.state === "plain"
         ? `<span class="badge badge-yellow">${esc(t("stowPlain"))}</span>`
         : `<span class="badge badge-red">${esc(t("stowMissing"))}</span>`;
-    return `
-      <div class="mini-card">
-        <div>
-          <div class="mini-title">${esc(s.module)}</div>
-          <div class="mini-path mono">${esc(s.path)}</div>
-        </div>
-        ${badge}
-      </div>`;
+    return `<div class="mini-card"><div><div class="mini-title">${esc(s.module)}</div><div class="mini-path mono">${esc(s.path)}</div></div>${badge}</div>`;
   }).join("");
-  document.getElementById("stow-grid").innerHTML = stowHtml;
 
   const toolItems = [
     ["helium-update", "~/.local/bin/helium-update", d.tools.helium_update],
     ["zapret-update", "~/.local/bin/zapret-update", d.tools.zapret_update],
     ["hpwnr", "/usr/bin/hpwnr", d.tools.hpwnr],
-    ["Arch Total Black SVG", "arch-total-black.svg", d.tools.arch_icon],
+    ["Arch Logo SVG", "arch-total-black.svg", d.tools.arch_icon],
   ];
-  document.getElementById("tools-grid").innerHTML = toolItems
-    .map(([name, sub, ok]) => `
-      <div class="mini-card">
-        <div>
-          <div class="mini-title">${esc(name)}</div>
-          <div class="mini-path mono">${esc(sub)}</div>
-        </div>
-        <span class="badge ${ok ? "badge-green" : "badge-yellow"}">${esc(ok ? t("toolReady") : t("toolMissing"))}</span>
-      </div>`)
-    .join("");
+  document.getElementById("tools-grid").innerHTML = toolItems.map(([name, sub, ok]) =>
+    `<div class="mini-card"><div><div class="mini-title">${esc(name)}</div><div class="mini-path mono">${esc(sub)}</div></div><span class="badge ${ok ? "badge-green" : "badge-yellow"}">${esc(ok ? t("toolReady") : t("toolMissing"))}</span></div>`
+  ).join("");
+
+  renderConvDeps(d.converters);
 }
 
 document.getElementById("btn-check-syntax").addEventListener("click", async () => {
@@ -393,26 +549,18 @@ function renderGitFiles() {
   const filter = document.getElementById("git-filter").value.trim().toLowerCase();
   const listEl = document.getElementById("git-files-list");
   const filtered = state.gitFiles.filter((f) => f.path.toLowerCase().includes(filter));
-
   document.getElementById("git-selected-count").textContent = state.selectedPaths.size;
 
-  if (filtered.length === 0) {
+  if (!filtered.length) {
     listEl.innerHTML = `<div class="empty-state">${esc(state.gitFiles.length === 0 ? t("gitClean") : t("gitNothingFound"))}</div>`;
     return;
   }
 
   listEl.innerHTML = "";
-  const badgeMap = {
-    modified: ["M", "badge-yellow"],
-    added: ["A", "badge-green"],
-    deleted: ["D", "badge-red"],
-    untracked: ["??", "badge-cyan"],
-  };
-
+  const badgeMap = { modified: ["M", "badge-yellow"], added: ["A", "badge-green"], deleted: ["D", "badge-red"], untracked: ["??", "badge-cyan"] };
   filtered.forEach((f) => {
     const row = document.createElement("div");
     row.className = `file-row${state.activeDiffPath === f.path ? " selected" : ""}`;
-
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = state.selectedPaths.has(f.path);
@@ -422,17 +570,14 @@ function renderGitFiles() {
       else state.selectedPaths.delete(f.path);
       document.getElementById("git-selected-count").textContent = state.selectedPaths.size;
     });
-
     const [lbl, cls] = badgeMap[f.kind] || [f.code, "badge-blue"];
     const bdg = document.createElement("span");
     bdg.className = `badge ${cls}`;
     bdg.textContent = lbl;
-
     const p = document.createElement("span");
     p.className = "file-path mono";
     p.title = f.path;
     p.textContent = f.path;
-
     row.append(cb, bdg, p);
     row.addEventListener("click", () => loadDiff(f.path));
     listEl.appendChild(row);
@@ -451,7 +596,7 @@ async function loadDiff(path) {
       contentEl.innerHTML = `<div class="empty-state">${esc(t("diffNoText"))}</div>`;
       return;
     }
-    const linesHtml = d.diff.split("\n").map((ln) => {
+    contentEl.innerHTML = d.diff.split("\n").map((ln) => {
       let cls = "";
       if (ln.startsWith("+++") || ln.startsWith("---") || ln.startsWith("diff ") || ln.startsWith("index ")) cls = "diff-meta";
       else if (ln.startsWith("@@")) cls = "diff-hunk";
@@ -459,35 +604,23 @@ async function loadDiff(path) {
       else if (ln.startsWith("-")) cls = "diff-del";
       return `<div class="diff-line ${cls}">${esc(ln) || " "}</div>`;
     }).join("");
-    contentEl.innerHTML = linesHtml;
   } catch (e) {
     contentEl.innerHTML = `<div class="empty-state red">${esc(e.message)}</div>`;
   }
 }
 
 document.getElementById("git-filter").addEventListener("input", renderGitFiles);
-document.getElementById("btn-select-all").addEventListener("click", () => {
-  state.gitFiles.forEach((f) => state.selectedPaths.add(f.path));
-  renderGitFiles();
-});
-document.getElementById("btn-select-none").addEventListener("click", () => {
-  state.selectedPaths.clear();
-  renderGitFiles();
-});
+document.getElementById("btn-select-all").addEventListener("click", () => { state.gitFiles.forEach((f) => state.selectedPaths.add(f.path)); renderGitFiles(); });
+document.getElementById("btn-select-none").addEventListener("click", () => { state.selectedPaths.clear(); renderGitFiles(); });
 document.getElementById("btn-select-configs").addEventListener("click", () => {
   state.selectedPaths.clear();
   const imgExt = /\.(jpg|jpeg|png|webp|gif)$/i;
-  state.gitFiles.forEach((f) => {
-    if (!imgExt.test(f.path)) state.selectedPaths.add(f.path);
-  });
+  state.gitFiles.forEach((f) => { if (!imgExt.test(f.path)) state.selectedPaths.add(f.path); });
   renderGitFiles();
 });
 
 async function runSecretsCheck(files) {
-  const res = await api("/api/git/check-secrets", {
-    method: "POST",
-    body: JSON.stringify({ files }),
-  });
+  const res = await api("/api/git/check-secrets", { method: "POST", body: JSON.stringify({ files }) });
   return res.warnings || [];
 }
 
@@ -495,11 +628,9 @@ document.getElementById("btn-check-secrets").addEventListener("click", async () 
   const files = Array.from(state.selectedPaths);
   if (!files.length) return toast(t("pickFilesFirst"), "err");
   const warnings = await runSecretsCheck(files);
-  if (!warnings.length) {
-    toast(t("noSecretsToast"), "ok");
-  } else {
-    document.getElementById("secrets-list").innerHTML = warnings
-      .map((w) => `<div>${esc(w.file)}:${w.line} — ${esc(w.type)}</div>`).join("");
+  if (!warnings.length) toast(t("noSecretsToast"), "ok");
+  else {
+    document.getElementById("secrets-list").innerHTML = warnings.map((w) => `<div>${esc(w.file)}:${w.line} — ${esc(w.type)}</div>`).join("");
     document.getElementById("modal-secrets").classList.remove("hidden");
   }
 });
@@ -509,17 +640,12 @@ async function executePush() {
   const message = document.getElementById("commit-message").value.trim();
   const consoleEl = document.getElementById("git-console");
   const btn = document.getElementById("btn-push");
-
   btn.disabled = true;
   consoleEl.classList.remove("hidden");
   consoleEl.style.color = "var(--muted)";
   consoleEl.textContent = t("pushingLog");
-
   try {
-    const res = await api("/api/git/push", {
-      method: "POST",
-      body: JSON.stringify({ files, message }),
-    });
+    const res = await api("/api/git/push", { method: "POST", body: JSON.stringify({ files, message }) });
     consoleEl.style.color = "var(--green)";
     consoleEl.textContent = res.log || t("pushOkLog");
     document.getElementById("commit-message").value = "";
@@ -540,23 +666,285 @@ document.getElementById("btn-push").addEventListener("click", async () => {
   const message = document.getElementById("commit-message").value.trim();
   if (!files.length) return toast(t("pickFileOne"), "err");
   if (!message) return toast(t("enterCommitMsg"), "err");
-
   const warnings = await runSecretsCheck(files);
   if (warnings.length > 0) {
-    document.getElementById("secrets-list").innerHTML = warnings
-      .map((w) => `<div>${esc(w.file)}:${w.line} — ${esc(w.type)}</div>`).join("");
+    document.getElementById("secrets-list").innerHTML = warnings.map((w) => `<div>${esc(w.file)}:${w.line} — ${esc(w.type)}</div>`).join("");
     document.getElementById("modal-secrets").classList.remove("hidden");
     return;
   }
   await executePush();
 });
 
-document.getElementById("btn-cancel-secrets").addEventListener("click", () => {
-  document.getElementById("modal-secrets").classList.add("hidden");
-});
+document.getElementById("btn-cancel-secrets").addEventListener("click", () => document.getElementById("modal-secrets").classList.add("hidden"));
 document.getElementById("btn-force-push").addEventListener("click", async () => {
   document.getElementById("modal-secrets").classList.add("hidden");
   await executePush();
+});
+
+function parseFilename(cd, fallback) {
+  if (!cd) return fallback;
+  const mUtf = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if (mUtf) {
+    try { return decodeURIComponent(mUtf[1]); } catch (_) {}
+  }
+  const mAscii = cd.match(/filename="([^"]+)"/i);
+  return mAscii ? mAscii[1] : fallback;
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function bindDropzone(zone, input, onFiles) {
+  zone.addEventListener("click", () => input.click());
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    if (e.dataTransfer.files && e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files));
+  });
+  input.addEventListener("change", () => {
+    if (input.files && input.files.length) onFiles(Array.from(input.files));
+    input.value = "";
+  });
+}
+
+function buildChatFormData() {
+  const fd = new FormData();
+  fd.append("file", state.chatFile);
+  fd.append("fmt", document.getElementById("chat-format").value);
+  fd.append("chunk_kb", document.getElementById("chat-chunk").value);
+  fd.append("strip_thoughts", document.getElementById("chat-strip-thoughts").checked ? "true" : "false");
+  fd.append("include_system", document.getElementById("chat-include-system").checked ? "true" : "false");
+  return fd;
+}
+
+async function previewChat() {
+  if (!state.chatFile) return;
+  const stats = document.getElementById("chat-stats-card");
+  const prev = document.getElementById("chat-preview");
+  stats.textContent = t("chatWorking");
+  try {
+    const res = await fetch("/api/convert/chat/preview", { method: "POST", body: buildChatFormData() });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+    state.chatPreviewText = d.preview || "";
+    stats.innerHTML = `<div class="stats-pills">
+      <span class="badge badge-blue">${esc(t("chatFmtBadge"))} ${esc(d.format_label)}</span>
+      <span class="badge badge-cyan">${esc(fmtBytes(d.orig_bytes))} → ${esc(fmtBytes(d.clean_bytes))}</span>
+      <span class="badge badge-green">${esc(t("chatSaved"))} ${d.saved_pct}%</span>
+      <span class="badge badge-indigo">${esc(t("chatTokens"))} ~${d.est_tokens.toLocaleString()}</span>
+      <span class="badge badge-yellow">${esc(t("chatParts"))} ${d.parts_count}</span>
+    </div>`;
+    prev.textContent = d.preview || "";
+    document.getElementById("btn-chat-download").disabled = false;
+    document.getElementById("btn-chat-copy").disabled = !state.chatPreviewText;
+  } catch (e) {
+    stats.innerHTML = `<span class="red">${esc(e.message)}</span>`;
+    prev.textContent = "";
+    document.getElementById("btn-chat-download").disabled = true;
+    document.getElementById("btn-chat-copy").disabled = true;
+  }
+}
+
+bindDropzone(
+  document.getElementById("chat-dropzone"),
+  document.getElementById("chat-file-input"),
+  (files) => {
+    state.chatFile = files[0];
+    document.getElementById("chat-file-label").textContent = `${state.chatFile.name} (${fmtBytes(state.chatFile.size)})`;
+    previewChat();
+  }
+);
+
+["chat-format", "chat-chunk", "chat-strip-thoughts", "chat-include-system"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", () => { if (state.chatFile) previewChat(); });
+});
+
+document.getElementById("btn-chat-download").addEventListener("click", async () => {
+  if (!state.chatFile) return;
+  const btn = document.getElementById("btn-chat-download");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/convert/chat/download", { method: "POST", body: buildChatFormData() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const fname = parseFilename(res.headers.get("Content-Disposition"), "clean_chat.txt");
+    triggerBlobDownload(blob, fname);
+    toast(fname, "ok");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("btn-chat-copy").addEventListener("click", async () => {
+  if (!state.chatPreviewText) return;
+  await navigator.clipboard.writeText(state.chatPreviewText);
+  toast(t("chatCopied"), "ok");
+});
+
+const ALLOWED_MD_EXT = /\.(md|zip|png|jpe?g|webp|svg|gif)$/i;
+
+function addMdItems(items) {
+  items.forEach(({ file, relPath }) => {
+    if (!ALLOWED_MD_EXT.test(relPath)) return;
+    if (!state.mdFiles.some((ex) => ex.relPath === relPath && ex.file.size === file.size)) {
+      state.mdFiles.push({ file, relPath });
+    }
+  });
+  renderMdFiles();
+}
+
+function readAllEntries(reader) {
+  return new Promise((resolve) => {
+    const all = [];
+    const pump = () => {
+      reader.readEntries((batch) => {
+        if (!batch.length) return resolve(all);
+        all.push(...batch);
+        pump();
+      }, () => resolve(all));
+    };
+    pump();
+  });
+}
+
+async function traverseEntry(entry, prefix = "") {
+  if (entry.isFile) {
+    return new Promise((resolve) => {
+      entry.file((file) => resolve([{ file, relPath: prefix ? `${prefix}/${file.name}` : file.name }]), () => resolve([]));
+    });
+  }
+  if (entry.isDirectory) {
+    const children = await readAllEntries(entry.createReader());
+    const next = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const nested = await Promise.all(children.map((ch) => traverseEntry(ch, next)));
+    return nested.flat();
+  }
+  return [];
+}
+
+function renderMdFiles() {
+  const wrap = document.getElementById("md-file-list");
+  wrap.innerHTML = "";
+  state.mdFiles.forEach((item, idx) => {
+    const chip = document.createElement("span");
+    chip.className = "chip mono";
+    chip.title = item.relPath;
+    chip.textContent = `${item.relPath} (${fmtBytes(item.file.size)}) `;
+    const x = document.createElement("button");
+    x.className = "chip-x";
+    x.textContent = "×";
+    x.addEventListener("click", () => {
+      state.mdFiles.splice(idx, 1);
+      renderMdFiles();
+    });
+    chip.appendChild(x);
+    wrap.appendChild(chip);
+  });
+  const has = state.mdFiles.length > 0;
+  document.getElementById("btn-md-build").disabled = !has;
+  document.getElementById("btn-md-clear").disabled = !has;
+}
+
+const mdZone = document.getElementById("md-dropzone");
+const mdFileInput = document.getElementById("md-file-input");
+const mdDirInput = document.getElementById("md-dir-input");
+
+mdZone.addEventListener("click", () => mdFileInput.click());
+mdZone.addEventListener("dragover", (e) => { e.preventDefault(); mdZone.classList.add("dragover"); });
+mdZone.addEventListener("dragleave", () => mdZone.classList.remove("dragover"));
+mdZone.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  mdZone.classList.remove("dragover");
+  const entries = Array.from(e.dataTransfer.items || []).map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) {
+    const groups = await Promise.all(entries.map((en) => traverseEntry(en)));
+    addMdItems(groups.flat());
+  } else if (e.dataTransfer.files && e.dataTransfer.files.length) {
+    addMdItems(Array.from(e.dataTransfer.files).map((f) => ({ file: f, relPath: f.name })));
+  }
+});
+
+mdFileInput.addEventListener("change", () => {
+  addMdItems(Array.from(mdFileInput.files || []).map((f) => ({ file: f, relPath: f.name })));
+  mdFileInput.value = "";
+});
+
+document.getElementById("btn-md-pick-dir").addEventListener("click", () => mdDirInput.click());
+mdDirInput.addEventListener("change", () => {
+  addMdItems(Array.from(mdDirInput.files || []).map((f) => ({ file: f, relPath: f.webkitRelativePath || f.name })));
+  mdDirInput.value = "";
+});
+
+document.getElementById("btn-md-clear").addEventListener("click", () => {
+  state.mdFiles = [];
+  document.getElementById("md-warnings").classList.add("hidden");
+  renderMdFiles();
+});
+
+document.getElementById("btn-md-build").addEventListener("click", async () => {
+  if (!state.mdFiles.length) return;
+  const btn = document.getElementById("btn-md-build");
+  const warnBox = document.getElementById("md-warnings");
+  warnBox.classList.add("hidden");
+  btn.disabled = true;
+  const origTxt = btn.textContent;
+  btn.textContent = t("mdBuilding");
+
+  try {
+    const fd = new FormData();
+    state.mdFiles.forEach((item) => fd.append("files", item.file));
+    fd.append("rel_paths", JSON.stringify(state.mdFiles.map((item) => item.relPath)));
+    fd.append("output_mode", document.getElementById("md-output-mode").value);
+    fd.append("strip_hr", document.getElementById("md-strip-hr").checked ? "true" : "false");
+    fd.append("body_font_pt", document.getElementById("md-body-pt").value);
+    fd.append("line_spacing", document.getElementById("md-line-spacing").value);
+    fd.append("code_font_pt", document.getElementById("md-code-pt").value);
+    fd.append("max_img_cm", document.getElementById("md-max-img").value);
+
+    const res = await fetch("/api/convert/md/download", { method: "POST", body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+
+    const wHdr = res.headers.get("X-Dotpilot-Warnings");
+    if (wHdr) {
+      try {
+        const warns = JSON.parse(decodeURIComponent(wHdr));
+        if (warns.length) {
+          warnBox.innerHTML = `<strong>${esc(t("mdWarnTitle"))}</strong><br>${warns.map(esc).join("<br>")}`;
+          warnBox.classList.remove("hidden");
+        }
+      } catch (_) {}
+    }
+
+    const blob = await res.blob();
+    const fname = parseFilename(res.headers.get("Content-Disposition"), "document.docx");
+    triggerBlobDownload(blob, fname);
+    toast(`${t("mdDone")} (${fname})`, "ok");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.textContent = origTxt;
+    btn.disabled = state.mdFiles.length === 0;
+  }
 });
 
 async function loadPackages() {
@@ -564,7 +952,6 @@ async function loadPackages() {
   state.packagesData = d;
   document.getElementById("ov-packages").textContent = `${d.counts.total_pacman} + ${d.counts.flatpak}`;
   document.getElementById("ov-packages-sub").textContent = `pacman (${d.counts.explicit_native} ${t("pkgExplicitSub")}, ${d.counts.foreign_aur} AUR) + flatpak`;
-
   document.getElementById("pkg-stats").innerHTML = `
     <span class="badge badge-blue">${esc(t("statTotalPacman"))} ${d.counts.total_pacman}</span>
     <span class="badge badge-cyan">${esc(t("statExplicit"))} ${d.counts.explicit_native}</span>
@@ -634,10 +1021,7 @@ document.getElementById("pkg-filter").addEventListener("input", renderPackages);
 
 async function addPackage(pkg, target) {
   try {
-    const res = await api("/api/packages/add", {
-      method: "POST",
-      body: JSON.stringify({ package: pkg, target }),
-    });
+    const res = await api("/api/packages/add", { method: "POST", body: JSON.stringify({ package: pkg, target }) });
     toast(`${t("addedTo")} ${res.file}`, "ok");
     await refreshAll();
   } catch (e) {
@@ -657,14 +1041,9 @@ async function loadTracked() {
       : item.exists_local
       ? `<span class="badge badge-blue">${esc(t("badgeLocalOk"))}</span>`
       : `<span class="badge badge-red">${esc(t("badgeLocalMissing"))}</span>`;
-
     card.innerHTML = `
       <div class="tracked-top">
-        <div>
-          <strong>${esc(item.name)}</strong>
-          <span class="badge badge-cyan">${esc(item.category)}</span>
-          ${statusBadge}
-        </div>
+        <div><strong>${esc(item.name)}</strong> <span class="badge badge-cyan">${esc(item.category)}</span> ${statusBadge}</div>
         <button class="btn btn-danger btn-xs">${esc(t("btnDelete"))}</button>
       </div>
       <div class="tracked-paths mono">
@@ -718,18 +1097,11 @@ async function loadHistory() {
   `).join("");
 }
 
-document.getElementById("btn-edit-repo").addEventListener("click", () => {
-  document.getElementById("modal-repo").classList.remove("hidden");
-});
-document.getElementById("btn-cancel-repo").addEventListener("click", () => {
-  document.getElementById("modal-repo").classList.add("hidden");
-});
+document.getElementById("btn-edit-repo").addEventListener("click", () => document.getElementById("modal-repo").classList.remove("hidden"));
+document.getElementById("btn-cancel-repo").addEventListener("click", () => document.getElementById("modal-repo").classList.add("hidden"));
 document.getElementById("btn-save-repo").addEventListener("click", async () => {
   try {
-    await api("/api/settings/repo", {
-      method: "POST",
-      body: JSON.stringify({ repo_path: document.getElementById("input-repo-path").value }),
-    });
+    await api("/api/settings/repo", { method: "POST", body: JSON.stringify({ repo_path: document.getElementById("input-repo-path").value }) });
     document.getElementById("modal-repo").classList.add("hidden");
     toast(t("repoUpdated"), "ok");
     await refreshAll();

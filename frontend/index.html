@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DotPilot — Dotfiles Manager</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
 </head>
 <body>
   <div class="app-shell">
@@ -22,20 +22,24 @@
       <nav class="nav-menu">
         <button class="nav-btn active" data-tab="overview">
           <span class="nav-dot"></span>
-          <span data-i18n="navOverview">Обзор & Stow</span>
+          <span data-i18n="navOverview">Главная</span>
         </button>
         <button class="nav-btn" data-tab="git">
           <span class="nav-dot"></span>
-          <span data-i18n="navGit">Git & Push</span>
+          <span data-i18n="navGit">Сохранить в Git</span>
           <span class="badge badge-blue" id="sb-changes-badge">0</span>
+        </button>
+        <button class="nav-btn" data-tab="convert">
+          <span class="nav-dot"></span>
+          <span data-i18n="navConvert">Конвертер</span>
         </button>
         <button class="nav-btn" data-tab="packages">
           <span class="nav-dot"></span>
-          <span data-i18n="navPackages">Пакеты Arch</span>
+          <span data-i18n="navPackages">Программы</span>
         </button>
         <button class="nav-btn" data-tab="tracked">
           <span class="nav-dot"></span>
-          <span data-i18n="navTracked">Конфиги & БД</span>
+          <span data-i18n="navTracked">Памятка & Лог</span>
         </button>
       </nav>
 
@@ -46,97 +50,135 @@
             <span class="mono accent" id="sb-branch">—</span>
           </div>
           <div class="meta-row">
-            <span class="muted" data-i18n="lblScheme">Схема:</span>
+            <span class="muted" data-i18n="lblScheme">Тема:</span>
             <span class="mono" id="sb-theme-badge">—</span>
           </div>
           <div class="meta-path mono" id="sb-repo-path">~/.local/share/dotfiles</div>
         </div>
         <div class="footer-actions">
-          <button class="btn btn-ghost btn-sm" id="btn-edit-repo" data-i18n="btnEditRepo">Путь репы</button>
-          <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" data-i18n="btnApiDocs">API Docs ↗</a>
+          <button class="btn btn-ghost btn-sm" id="btn-edit-repo" data-i18n="btnEditRepo">Папка репы</button>
+          <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" data-i18n="btnApiDocs">API ↗</a>
         </div>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
-        <div id="page-title" class="page-title">Обзор системы и репозитория</div>
+        <div id="page-title" class="page-title">Главная</div>
         <div class="topbar-actions">
           <div class="lang-switch" id="lang-switch">
             <button class="lang-btn" data-lang="ru">RU</button>
             <button class="lang-btn" data-lang="en">EN</button>
           </div>
-          <button class="btn btn-outline btn-sm" id="btn-refresh-all" data-i18n="refreshAll">↻ Обновить всё</button>
+          <button class="btn btn-outline btn-sm" id="btn-refresh-all" data-i18n="refreshAll">↻ Обновить</button>
         </div>
       </header>
 
-      <!-- 1. ОБЗОР -->
       <section class="tab-view active" id="tab-overview">
+        <div class="status-banner" id="ov-status-banner"></div>
+
         <div class="stats-grid">
           <div class="card stat-card">
-            <div class="stat-label" data-i18n="statBranch">Ветка Git / Remote</div>
-            <div class="stat-value mono accent" id="ov-branch">—</div>
-            <div class="stat-sub mono" id="ov-remote">—</div>
-          </div>
-          <div class="card stat-card">
-            <div class="stat-label" data-i18n="statChanges">Незапушенных файлов</div>
+            <div class="stat-label" data-i18n="statChanges">Несохранённых файлов</div>
             <div class="stat-value mono" id="ov-changes">0</div>
             <div class="stat-sub" id="ov-last-commit">—</div>
           </div>
           <div class="card stat-card">
-            <div class="stat-label" data-i18n="statTheme">Тема Plasma / Kitty</div>
+            <div class="stat-label" data-i18n="statBranch">Git-ветка</div>
+            <div class="stat-value mono accent" id="ov-branch">—</div>
+            <div class="stat-sub mono" id="ov-remote">—</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label" data-i18n="statTheme">Тема системы</div>
             <div class="stat-value" id="ov-theme">—</div>
             <div class="stat-sub" id="ov-kitty-state">—</div>
           </div>
           <div class="card stat-card">
-            <div class="stat-label" data-i18n="statPackages">Установлено в Arch</div>
+            <div class="stat-label" data-i18n="statPackages">Программ на ПК</div>
             <div class="stat-value mono cyan" id="ov-packages">—</div>
             <div class="stat-sub" id="ov-packages-sub">pacman + flatpak</div>
+          </div>
+        </div>
+
+        <div class="card mb-16">
+          <div class="card-header">
+            <h2 data-i18n="guideTitle">Коротко: зачем какая вкладка</h2>
+            <button class="btn btn-ghost btn-xs" id="btn-toggle-guide" data-i18n="guideHide">Свернуть</button>
+          </div>
+          <div class="guide-grid" id="quick-guide">
+            <div class="guide-item">
+              <strong data-i18n="gGitTitle">Сохранить в Git</strong>
+              <span class="muted small" data-i18n="gGitDesc">Поменял конфиг — зайди сюда, глянь что изменилось и отправь на GitHub. Пароли проверятся сами.</span>
+            </div>
+            <div class="guide-item">
+              <strong data-i18n="gConvTitle">Конвертер</strong>
+              <span class="muted small" data-i18n="gConvDesc">Перетащи экспорт чата ИИ (почистить от лишнего и токенов) или .md отчёт (собрать по ГОСТ в DOCX/PDF).</span>
+            </div>
+            <div class="guide-item">
+              <strong data-i18n="gPkgTitle">Программы</strong>
+              <span class="muted small" data-i18n="gPkgDesc">Поставил новую программу — добавь её в список dotfiles одной кнопкой, чтобы не забыть при переустановке.</span>
+            </div>
+            <div class="guide-item">
+              <strong data-i18n="gTrackTitle">Памятка & Лог</strong>
+              <span class="muted small" data-i18n="gTrackDesc">Твоя шпаргалка, где какой конфиг лежит, плюс история всех действий и конвертаций.</span>
+            </div>
           </div>
         </div>
 
         <div class="two-col">
           <div class="card">
             <div class="card-header">
-              <h2 data-i18n="stowTitle">Симлинки GNU Stow</h2>
-              <span class="muted small" data-i18n="stowSub">Связь с домашней папкой ~</span>
+              <div>
+                <h2 data-i18n="stowTitle">Связь конфигов с dotfiles</h2>
+                <div class="muted small" data-i18n="stowSub">Зелёный — правки в системе сразу попадают в папку репозитория</div>
+              </div>
             </div>
             <div class="stow-grid" id="stow-grid"></div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <h2 data-i18n="toolsTitle">Утилиты и проверка скриптов</h2>
-              <button class="btn btn-primary btn-sm" id="btn-check-syntax" data-i18n="btnCheckSyntax">Проверить bash -n</button>
+              <div>
+                <h2 data-i18n="toolsTitle">Скрипты и проверка</h2>
+                <div class="muted small" data-i18n="toolsSub">Проверка, что установщики не сломаны по синтаксису</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-check-syntax" data-i18n="btnCheckSyntax">Проверить скрипты</button>
             </div>
             <div class="tools-grid" id="tools-grid"></div>
-            <div class="console-box mono" id="syntax-result" data-i18n="syntaxHint">Нажми «Проверить bash -n», чтобы проверить install.sh и скрипты в extras/ на ошибки синтаксиса.</div>
+            <div class="console-box mono" id="syntax-result" data-i18n="syntaxHint">Нажми «Проверить скрипты» после правок install.sh, zapret-update или helium-update.</div>
           </div>
         </div>
       </section>
 
-      <!-- 2. GIT & PUSH -->
       <section class="tab-view" id="tab-git">
+        <div class="steps-bar">
+          <span class="step-pill"><b class="accent">1.</b> <span data-i18n="step1">Отметь файлы галочками</span></span>
+          <span class="muted">→</span>
+          <span class="step-pill"><b class="accent">2.</b> <span data-i18n="step2">Напиши пару слов о правках</span></span>
+          <span class="muted">→</span>
+          <span class="step-pill"><b class="accent">3.</b> <span data-i18n="step3">Нажми «Отправить» (секреты проверятся сами)</span></span>
+        </div>
+
         <div class="git-layout">
           <div class="card git-files-panel">
             <div class="card-header">
               <h2><span data-i18n="gitChangedFiles">Изменённые файлы</span> (<span id="git-selected-count">0</span>)</h2>
             </div>
             <div class="git-controls">
-              <input type="text" id="git-filter" class="input" data-i18n-placeholder="gitFilterPh" placeholder="Фильтр по пути (напр. kitty, install)...">
+              <input type="text" id="git-filter" class="input" data-i18n-placeholder="gitFilterPh" placeholder="Поиск файла (например kitty, install)...">
               <div class="btn-group">
                 <button class="btn btn-ghost btn-xs" id="btn-select-all" data-i18n="btnAll">Все</button>
-                <button class="btn btn-ghost btn-xs" id="btn-select-configs" data-i18n="btnNoImages">Без картинок</button>
-                <button class="btn btn-ghost btn-xs" id="btn-select-none" data-i18n="btnReset">Сброс</button>
+                <button class="btn btn-ghost btn-xs" id="btn-select-configs" data-i18n="btnNoImages">Только конфиги</button>
+                <button class="btn btn-ghost btn-xs" id="btn-select-none" data-i18n="btnReset">Снять</button>
               </div>
             </div>
             <div class="file-list" id="git-files-list"></div>
 
             <div class="push-box">
-              <input type="text" id="commit-message" class="input" data-i18n-placeholder="commitMsgPh" placeholder="Сообщение коммита (напр. Update kitty & install.sh)">
+              <input type="text" id="commit-message" class="input" data-i18n-placeholder="commitMsgPh" placeholder="Что поменял? (напр. Обновил тему kitty)">
               <div class="push-actions">
-                <button class="btn btn-outline" id="btn-check-secrets" data-i18n="btnScanSecrets">🛡 Скан секретов</button>
-                <button class="btn btn-primary" id="btn-push" data-i18n="btnPush">▲ Commit & Push</button>
+                <button class="btn btn-outline" id="btn-check-secrets" data-i18n="btnScanSecrets">🛡 Проверить секреты</button>
+                <button class="btn btn-primary" id="btn-push" data-i18n="btnPush">▲ Отправить на GitHub</button>
               </div>
               <pre class="console-box mono hidden" id="git-console"></pre>
             </div>
@@ -144,57 +186,215 @@
 
           <div class="card diff-panel">
             <div class="card-header">
-              <h2 class="mono" id="diff-filename">Выбери файл слева для просмотра Diff</h2>
+              <h2 class="mono" id="diff-filename">Выбери файл слева</h2>
             </div>
             <div class="diff-viewer mono" id="diff-content">
-              <div class="empty-state" data-i18n="diffEmptyPrompt">Кликни по любому файлу в списке, чтобы увидеть добавленные и удалённые строки.</div>
+              <div class="empty-state" data-i18n="diffEmptyPrompt">Нажми на любой файл слева: зелёным будет показано, что добавилось, красным — что удалилось.</div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 3. ПАКЕТЫ ARCH -->
+      <section class="tab-view" id="tab-convert">
+        <div class="subtabs" id="conv-subtabs">
+          <button class="subtab-btn active" data-subtab="chat" data-i18n="convTabChat">Чат ИИ → Чистый текст</button>
+          <button class="subtab-btn" data-subtab="md" data-i18n="convTabMd">Markdown → ГОСТ DOCX / PDF</button>
+        </div>
+
+        <div class="conv-pane active" id="conv-pane-chat">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 data-i18n="chatTitle">Чистка экспорта чатов ИИ</h2>
+                  <div class="muted small" data-i18n="chatSub">Google AI Studio, ChatGPT, Claude, DeepSeek / Ollama JSON или обычный .txt / .md</div>
+                </div>
+              </div>
+
+              <div class="dropzone" id="chat-dropzone">
+                <input type="file" id="chat-file-input" accept=".json,.txt,.md" hidden>
+                <div class="drop-icon">⬇</div>
+                <div class="drop-title" id="chat-file-label" data-i18n="chatDropTitle">Перетащи файл чата сюда или нажми для выбора</div>
+                <div class="muted small" data-i18n="chatDropHint">До 50 МБ • ничего никуда не отправляется, обработка локально</div>
+              </div>
+
+              <div class="form-grid mt-14">
+                <div class="field">
+                  <label class="muted small" for="chat-format" data-i18n="chatFmtLbl">Формат</label>
+                  <select id="chat-format" class="input">
+                    <option value="auto" data-i18n="optAuto">Определить автоматически</option>
+                    <option value="aistudio">Google AI Studio (.json)</option>
+                    <option value="chatgpt">ChatGPT (conversations.json)</option>
+                    <option value="claude">Claude (conversations.json)</option>
+                    <option value="messages">Messages JSON (DeepSeek / Ollama)</option>
+                    <option value="plain" data-i18n="optPlain">Обычный текст / Markdown</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="muted small" for="chat-chunk" data-i18n="chatChunkLbl">Делить на части</label>
+                  <select id="chat-chunk" class="input">
+                    <option value="400" data-i18n="opt400">По 400 КБ (рекомендуется)</option>
+                    <option value="250">По 250 КБ</option>
+                    <option value="100">По 100 КБ</option>
+                    <option value="800">По 800 КБ</option>
+                    <option value="0" data-i18n="optNoSplit">Одним файлом</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="checks-row mt-14">
+                <label class="check-item">
+                  <input type="checkbox" id="chat-strip-thoughts" checked>
+                  <span data-i18n="chkThoughts">Убрать размышления ИИ (экономит много токенов)</span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" id="chat-include-system">
+                  <span data-i18n="chkSystem">Оставить system prompt</span>
+                </label>
+              </div>
+
+              <div class="btn-row mt-14">
+                <button class="btn btn-primary" id="btn-chat-download" disabled data-i18n="btnChatDownload">Скачать результат</button>
+                <button class="btn btn-outline" id="btn-chat-copy" disabled data-i18n="btnChatCopy">Копировать превью</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 data-i18n="chatResultTitle">Статистика и предпросмотр</h2>
+              </div>
+              <div id="chat-stats-card" class="muted small mb-12" data-i18n="chatWaitFile">Загрузи файл слева — здесь сразу появится экономия токенов и начало чистого диалога.</div>
+              <pre class="preview-box mono" id="chat-preview"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="conv-pane" id="conv-pane-md">
+          <div class="card mb-16">
+            <div class="pkg-counts" id="conv-deps-bar"></div>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 data-i18n="mdTitle">Сборка ГОСТ DOCX / PDF из Markdown</h2>
+                  <div class="muted small" data-i18n="mdSub">A4, поля 30/15/20/20 мм, Times New Roman 14 pt, умные таблицы, Courier New для кода и нумерация страниц</div>
+                </div>
+              </div>
+
+              <div class="dropzone" id="md-dropzone">
+                <input type="file" id="md-file-input" multiple accept=".md,.zip,.png,.jpg,.jpeg,.webp,.svg,.gif" hidden>
+                <input type="file" id="md-dir-input" webkitdirectory directory multiple hidden>
+                <div class="drop-icon">⬇</div>
+                <div class="drop-title" data-i18n="mdDropTitle">Перетащи .md файлы, картинки или .zip архив с отчётом</div>
+                <div class="muted small" data-i18n="mdDropHint">Если в отчёте есть картинки — добавь их сюда вместе с .md или закинь общим .zip</div>
+              </div>
+
+              <div class="chip-wrap mt-12" id="md-file-list"></div>
+
+              <div class="btn-row mt-14">
+                <button class="btn btn-primary" id="btn-md-build" disabled data-i18n="btnMdBuild">Собрать документ</button>
+                <button class="btn btn-outline" id="btn-md-pick-dir" type="button" data-i18n="btnMdPickDir">Выбрать папку</button>
+                <button class="btn btn-ghost" id="btn-md-clear" disabled data-i18n="btnReset">Очистить список</button>
+              </div>
+              <div class="warn-box hidden mt-12" id="md-warnings"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 data-i18n="mdSettingsTitle">Параметры оформления</h2>
+              </div>
+
+              <div class="form-grid">
+                <div class="field span-2">
+                  <label class="muted small" for="md-output-mode" data-i18n="mdOutLbl">Что скачать</label>
+                  <select id="md-output-mode" class="input">
+                    <option value="docx">DOCX (Word)</option>
+                    <option value="pdf">PDF (через LibreOffice)</option>
+                    <option value="both" data-i18n="optBoth">DOCX + PDF (архив .zip)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="muted small" for="md-body-pt" data-i18n="mdBodyPtLbl">Шрифт текста (pt)</label>
+                  <input type="number" id="md-body-pt" class="input" value="14" min="9" max="18" step="0.5">
+                </div>
+                <div class="field">
+                  <label class="muted small" for="md-line-spacing" data-i18n="mdLineSpLbl">Интервал</label>
+                  <input type="number" id="md-line-spacing" class="input" value="1.5" min="1.0" max="2.0" step="0.05">
+                </div>
+                <div class="field">
+                  <label class="muted small" for="md-code-pt" data-i18n="mdCodePtLbl">Шрифт кода (pt)</label>
+                  <input type="number" id="md-code-pt" class="input" value="10" min="7" max="14" step="0.5">
+                </div>
+                <div class="field">
+                  <label class="muted small" for="md-max-img" data-i18n="mdMaxImgLbl">Макс. ширина картинок (см)</label>
+                  <input type="number" id="md-max-img" class="input" value="15.5" min="6" max="16.5" step="0.5">
+                </div>
+              </div>
+
+              <div class="checks-row mt-14">
+                <label class="check-item">
+                  <input type="checkbox" id="md-strip-hr" checked>
+                  <span data-i18n="chkStripHr">Убирать лишние линии «---» (кроме блоков кода)</span>
+                </label>
+              </div>
+              <div class="info-note mt-14 muted small" data-i18n="mdNote">
+                Совет: если внутри .md указано images/fig1.png, просто положи папку images и .md в один .zip и перетащи его сюда — все картинки встроятся и подожмутся под ширину страницы автоматически.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="tab-view" id="tab-packages">
         <div class="card pkg-toolbar">
           <div class="pkg-counts" id="pkg-stats"></div>
-          <input type="text" id="pkg-filter" class="input pkg-search" data-i18n-placeholder="pkgSearchPh" placeholder="Поиск пакета...">
+          <input type="text" id="pkg-filter" class="input pkg-search" data-i18n-placeholder="pkgSearchPh" placeholder="Поиск программы...">
+        </div>
+
+        <div class="info-note mb-16 small">
+          <span data-i18n="pkgLegend">Куда добавлять:</span>
+          <code>+ common</code> — <span data-i18n="pkgLegendCommon">нужно и на ПК, и на ноуте</span> &nbsp;•&nbsp;
+          <code>+ extra</code> — <span data-i18n="pkgLegendExtra">тяжёлое по желанию (Steam, Code, виртуалки)</span> &nbsp;•&nbsp;
+          <code>+ flatpak</code> — <span data-i18n="pkgLegendFlatpak">Flatpak-приложения</span>
         </div>
 
         <div class="two-col">
           <div class="card">
             <div class="card-header">
-              <h2 data-i18n="pkgNewTitle">Новые пакеты на ПК (не в dotfiles)</h2>
+              <h2 data-i18n="pkgNewTitle">Есть на ПК, но нет в dotfiles</h2>
               <span class="badge badge-yellow" id="pkg-missing-count">0</span>
             </div>
-            <p class="muted small mb-12"><span data-i18n="pkgNewDesc">Программы, установленные через pacman явно, но ещё не записанные в</span> <code>packages-*.txt</code>.</p>
             <div class="pkg-list" id="pkg-missing-list"></div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <h2 data-i18n="pkgFlatpakTitle">Flatpak (не в dotfiles) & AUR</h2>
+              <h2 data-i18n="pkgFlatpakTitle">Flatpak & сторонние пакеты</h2>
               <span class="badge badge-indigo" id="pkg-flatpak-count">0</span>
             </div>
-            <p class="muted small mb-12"><span data-i18n="pkgFlatpakDesc">Отслеживание Flatpak-приложений и сторонних/собранных пакетов</span> (<code>pacman -Qqm</code>).</p>
             <div class="sub-heading" data-i18n="pkgFlatpakMissingLbl">Flatpak вне списка:</div>
             <div class="pkg-list mb-16" id="pkg-flatpak-missing-list"></div>
-            <div class="sub-heading"><span data-i18n="pkgAurLbl">AUR / Собранные вручную</span> (<code>pacman -Qqm</code>):</div>
+            <div class="sub-heading"><span data-i18n="pkgAurLbl">AUR / Собрано вручную</span> (<code>pacman -Qqm</code>):</div>
             <div class="chip-wrap mb-16" id="pkg-aur-list"></div>
-            <div class="sub-heading" data-i18n="pkgNotInstLbl">Есть в репе, но не установлены тут:</div>
+            <div class="sub-heading" data-i18n="pkgNotInstLbl">Есть в dotfiles, но здесь не стоит:</div>
             <div class="chip-wrap" id="pkg-not-installed-list"></div>
           </div>
         </div>
       </section>
 
-      <!-- 4. КОНФИГИ И БД SQLITE -->
       <section class="tab-view" id="tab-tracked">
         <div class="two-col">
           <div class="card">
             <div class="card-header">
-              <h2 data-i18n="trackedTitle">Отслеживаемые конфиги (SQLite CRUD)</h2>
+              <div>
+                <h2 data-i18n="trackedTitle">Памятка конфигов</h2>
+                <div class="muted small" data-i18n="trackedSub">Список важных файлов, чтобы не забыть где что лежит (хранится в SQLite)</div>
+              </div>
             </div>
             <form id="form-tracked" class="tracked-form">
-              <input type="text" id="tr-name" class="input" data-i18n-placeholder="trNamePh" placeholder="Название (напр. SDDM)" required>
+              <input type="text" id="tr-name" class="input" data-i18n-placeholder="trNamePh" placeholder="Название (напр. zapret2)" required>
               <select id="tr-cat" class="input">
                 <option value="Shell">Shell</option>
                 <option value="Terminal">Terminal</option>
@@ -203,17 +403,20 @@
                 <option value="Editor">Editor</option>
                 <option value="System" selected>System</option>
               </select>
-              <input type="text" id="tr-local" class="input" data-i18n-placeholder="trLocalPh" placeholder="Путь в системе (напр. ~/.zshrc)" required>
-              <input type="text" id="tr-repo" class="input" data-i18n-placeholder="trRepoPh" placeholder="Путь в репе (напр. common/zsh/.zshrc)" required>
-              <input type="text" id="tr-note" class="input span-2" data-i18n-placeholder="trNotePh" placeholder="Заметка (для чего этот конфиг)">
-              <button type="submit" class="btn btn-primary span-2" data-i18n="btnAddDb">+ Добавить в базу SQLite</button>
+              <input type="text" id="tr-local" class="input" data-i18n-placeholder="trLocalPh" placeholder="Файл в системе (напр. ~/.zshrc)" required>
+              <input type="text" id="tr-repo" class="input" data-i18n-placeholder="trRepoPh" placeholder="В папке dotfiles (напр. common/zsh/.zshrc)" required>
+              <input type="text" id="tr-note" class="input span-2" data-i18n-placeholder="trNotePh" placeholder="Короткая заметка">
+              <button type="submit" class="btn btn-primary span-2" data-i18n="btnAddDb">+ Добавить в памятку</button>
             </form>
             <div class="tracked-list" id="tracked-list"></div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <h2 data-i18n="historyTitle">Журнал операций (SQLite Audit Log)</h2>
+              <div>
+                <h2 data-i18n="historyTitle">История действий</h2>
+                <div class="muted small" data-i18n="historySub">Последние пуши, проверки, добавления пакетов и конвертации</div>
+              </div>
             </div>
             <div class="history-list" id="history-list"></div>
           </div>
@@ -222,11 +425,10 @@
     </main>
   </div>
 
-  <!-- Модалка пути репозитория -->
   <div class="modal-backdrop hidden" id="modal-repo">
     <div class="modal card">
-      <h3 data-i18n="modalRepoTitle">Путь к репозиторию Dotfiles</h3>
-      <p class="muted small mb-12" data-i18n="modalRepoDesc">Укажи локальную папку, где лежит твой .git репозиторий:</p>
+      <h3 data-i18n="modalRepoTitle">Папка с репозиторием Dotfiles</h3>
+      <p class="muted small mb-12" data-i18n="modalRepoDesc">Укажи путь, где лежит твой .git репозиторий:</p>
       <input type="text" id="input-repo-path" class="input mb-12">
       <div class="modal-actions">
         <button class="btn btn-ghost" id="btn-cancel-repo" data-i18n="btnCancel">Отмена</button>
@@ -235,20 +437,19 @@
     </div>
   </div>
 
-  <!-- Модалка предупреждения о секретах -->
   <div class="modal-backdrop hidden" id="modal-secrets">
     <div class="modal card modal-danger">
-      <h3 class="red" data-i18n="modalSecTitle">⚠ Найдены возможные секреты перед Push!</h3>
-      <p class="muted small mb-12" data-i18n="modalSecDesc">Не отправляй токены, пароли и приватные ключи в публичный репозиторий:</p>
+      <h3 class="red" data-i18n="modalSecTitle">⚠ Найдены возможные секреты!</h3>
+      <p class="muted small mb-12" data-i18n="modalSecDesc">Не отправляй токены, пароли и ключи в открытый GitHub:</p>
       <div class="secrets-list mono mb-12" id="secrets-list"></div>
       <div class="modal-actions">
-        <button class="btn btn-primary" id="btn-cancel-secrets" data-i18n="btnCancelPush">Отменить Push</button>
+        <button class="btn btn-primary" id="btn-cancel-secrets" data-i18n="btnCancelPush">Отменить отправку</button>
         <button class="btn btn-danger" id="btn-force-push" data-i18n="btnForcePush">Всё равно отправить</button>
       </div>
     </div>
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>
