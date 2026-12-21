@@ -7,11 +7,11 @@
 ### 1. Главная (`Overview`)
 - Статус репозитория `dotfiles`, текущая ветка, последний коммит и число несохранённых файлов.
 - Проверка симлинков `stow` (`zsh`, `kitty`, `fastfetch`, `micro`, `wallpapers`, `kwallet`, `nano`, `helium`).
-- Проверка локальных утилит (`helium-update`, `zapret-update`, `hpwnr`, `arch-total-black.svg`).
+- Проверка локальных утилит (`helium-update`, `zapret-update`, `hpwnr`, `arch-zero-246.svg`).
 - Быстрые действия в один клик:
   - **↓ Подтянуть** — безопасный `git pull --ff-only` для репозитория `dotfiles`.
-  - **Применить тему** — запускает `extras/total-black/apply-total-black.sh`, чистит кэш иконок и мягко перезапускает панель Plasma (только если активна `plasma-plasmashell.service`).
-  - **Проверить скрипты** — прогоняет `bash -n` по `install.sh`, `zapret-update`, `helium-update` и `apply-total-black.sh`.
+  - **Применить тему** — запускает `extras/zero-246/apply-zero-246.sh`, чистит кэш иконок и мягко перезапускает панель Plasma (только если активна `plasma-plasmashell.service`).
+  - **Проверить скрипты** — прогоняет `bash -n` по `install.sh`, `zapret-update`, `helium-update` и `apply-zero-246.sh`.
 
 ### 2. Сохранить в Git (`Save to Git`)
 - Пошаговый цикл `отметить файлы → написать сообщение → отправить`.

@@ -136,7 +136,7 @@ const DICT = {
     modalSecDesc: "Не отправляй токены, пароли и ключи в открытый GitHub:",
     btnCancelPush: "Отменить отправку",
     btnForcePush: "Всё равно отправить",
-    kittyTotalBlack: "Kitty: Zero 246",
+    kittyZero246: "Kitty: Zero 246",
     kittyBreeze: "Kitty: Breeze Dark",
     stowLinked: "Привязано",
     stowPlain: "Отдельный файл",
@@ -312,7 +312,7 @@ const DICT = {
     modalSecDesc: "Do not push tokens, passwords or private keys to GitHub:",
     btnCancelPush: "Cancel push",
     btnForcePush: "Push anyway",
-    kittyTotalBlack: "Kitty: Zero 246",
+    kittyZero246: "Kitty: Zero 246",
     kittyBreeze: "Kitty: Breeze Dark",
     stowLinked: "Linked",
     stowPlain: "Plain file",
@@ -507,7 +507,7 @@ async function loadOverview() {
   document.getElementById("ov-changes").className = `stat-value mono ${d.changes_count > 0 ? "accent" : ""}`;
   document.getElementById("ov-last-commit").textContent = d.last_commit || t("noCommits");
   document.getElementById("ov-theme").textContent = schemeText;
-  document.getElementById("ov-kitty-state").textContent = d.kitty_total_black ? t("kittyTotalBlack") : t("kittyBreeze");
+  document.getElementById("ov-kitty-state").textContent = d.kitty_zero_246 ? t("kittyZero246") : t("kittyBreeze");
 
   document.getElementById("stow-grid").innerHTML = d.stow.map((s) => {
     const badge =
@@ -523,7 +523,7 @@ async function loadOverview() {
     ["helium-update", "~/.local/bin/helium-update", d.tools.helium_update],
     ["zapret-update", "~/.local/bin/zapret-update", d.tools.zapret_update],
     ["hpwnr", "/usr/bin/hpwnr", d.tools.hpwnr],
-    ["Arch Logo SVG", "arch-total-black.svg", d.tools.arch_icon],
+    ["Arch Logo SVG", "arch-zero-246.svg", d.tools.arch_icon],
   ];
   document.getElementById("tools-grid").innerHTML = toolItems.map(([name, sub, ok]) =>
     `<div class="mini-card"><div><div class="mini-title">${esc(name)}</div><div class="mini-path mono">${esc(sub)}</div></div><span class="badge ${ok ? "badge-green" : "badge-yellow"}">${esc(ok ? t("toolReady") : t("toolMissing"))}</span></div>`

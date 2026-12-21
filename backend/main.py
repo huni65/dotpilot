@@ -48,7 +48,7 @@ STOW_TARGETS = [
 SEED_TRACKED = [
     ("Zsh + Powerlevel10k", "~/.zshrc", "common/zsh/.zshrc", "Shell", "Основной конфиг оболочки и алиасы"),
     ("Kitty Terminal", "~/.config/kitty/kitty.conf", "common/kitty/.config/kitty/kitty.conf", "Terminal", "Базовый конфиг терминала + theme.conf"),
-    ("Zero 246 Palette", "~/.config/kitty/theme.conf", "extras/total-black/kitty-theme.conf", "Theme", "Палитра #000000 + #3890ff"),
+    ("Zero 246 Palette", "~/.config/kitty/theme.conf", "extras/zero-246/kitty-theme.conf", "Theme", "Палитра #000000 + #3890ff"),
     ("Fastfetch", "~/.config/fastfetch/config.jsonc", "common/fastfetch/.config/fastfetch/config.jsonc", "Terminal", "Компактный вывод инфы о системе"),
     ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "Отключены RFP и QUIC, BetterFox твики"),
     ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland и отключение QUIC"),
@@ -281,7 +281,7 @@ def api_overview():
         "helium_update": (home / ".local" / "bin" / "helium-update").exists(),
         "zapret_update": (home / ".local" / "bin" / "zapret-update").exists(),
         "hpwnr": run_cmd(["which", "hpwnr"])["code"] == 0,
-        "arch_icon": (home / ".local" / "share" / "icons" / "arch-total-black.svg").exists(),
+        "arch_icon": (home / ".local" / "share" / "icons" / "arch-zero-246.svg").exists(),
     }
 
     return {
@@ -292,7 +292,7 @@ def api_overview():
         "last_commit": last_commit,
         "changes_count": len(changes),
         "kde_scheme": kde_scheme,
-        "kitty_total_black": kitty_theme_active,
+        "kitty_zero_246": kitty_theme_active,
         "stow": stow_status,
         "tools": tools,
         "converters": get_converter_status(),
@@ -552,7 +552,7 @@ def api_check_syntax():
         "install.sh",
         "extras/scripts/zapret-update",
         "extras/scripts/helium-update",
-        "extras/total-black/apply-total-black.sh",
+        "extras/zero-246/apply-zero-246.sh",
     ]
     existing = [s for s in scripts if (repo / s).is_file()]
     if not existing:
@@ -565,13 +565,13 @@ def api_check_syntax():
 @app.post("/api/theme/apply")
 def api_apply_theme():
     repo = get_repo_dir()
-    script = repo / "extras" / "total-black" / "apply-total-black.sh"
+    script = repo / "extras" / "zero-246" / "apply-zero-246.sh"
     if not script.is_file():
         raise HTTPException(status_code=404, detail=f"Скрипт не найден: {script}")
 
     res = run_cmd(["bash", str(script)], cwd=script.parent, timeout=45)
     if res["code"] != 0:
-        err_msg = (res["err"] or res["out"] or "Ошибка запуска apply-total-black.sh").strip()
+        err_msg = (res["err"] or res["out"] or "Ошибка запуска apply-zero-246.sh").strip()
         log_action("THEME_APPLY", err_msg, "error")
         raise HTTPException(status_code=500, detail=err_msg)
 
