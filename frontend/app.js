@@ -57,6 +57,10 @@ const DICT = {
     applyingTheme: "Применяю Total Black OKLCH...",
     themeAppliedToast: "Тема применена!",
     themeApplyErrToast: "Ошибка применения темы",
+    btnPullDotfiles: "↓ Подтянуть",
+    pullingLog: "Тяну обновления с GitHub (git pull --ff-only)...",
+    pullOkToast: "dotfiles обновлён!",
+    pullErrToast: "Не удалось подтянуть (конфликт или сеть)",
     btnCheckSyntax: "Проверить скрипты",
     syntaxHint: "Нажми «Проверить скрипты» после правок install.sh, zapret-update или helium-update.",
     step1: "Отметь файлы галочками",
@@ -229,6 +233,10 @@ const DICT = {
     applyingTheme: "Applying Total Black OKLCH...",
     themeAppliedToast: "Theme applied!",
     themeApplyErrToast: "Failed to apply theme",
+    btnPullDotfiles: "↓ Pull",
+    pullingLog: "Pulling updates from GitHub (git pull --ff-only)...",
+    pullOkToast: "dotfiles pulled!",
+    pullErrToast: "Pull failed (conflict or network)",
     btnCheckSyntax: "Check scripts",
     syntaxHint: "Click «Check scripts» after editing install.sh, zapret-update or helium-update.",
     step1: "Check files to include",
@@ -544,6 +552,31 @@ document.getElementById("btn-apply-theme").addEventListener("click", async () =>
     box.style.color = "var(--red)";
     box.textContent = e.message;
     toast(t("themeApplyErrToast"), "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("btn-pull-dotfiles").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-pull-dotfiles");
+  const box = document.getElementById("syntax-result");
+  btn.disabled = true;
+  box.style.color = "var(--muted)";
+  box.textContent = t("pullingLog");
+  try {
+    const res = await api("/api/git/pull", { method: "POST" });
+    state.syntaxTested = true;
+    state.syntaxOk = false;
+    box.style.color = "var(--green)";
+    box.textContent = res.output;
+    toast(t("pullOkToast"), "ok");
+    await refreshAll();
+  } catch (e) {
+    state.syntaxTested = true;
+    state.syntaxOk = false;
+    box.style.color = "var(--red)";
+    box.textContent = e.message;
+    toast(t("pullErrToast"), "err");
   } finally {
     btn.disabled = false;
   }

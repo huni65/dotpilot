@@ -729,5 +729,20 @@ def api_history():
         conn.close()
 
 
+@app.post("/api/git/pull")
+def api_git_pull():
+    repo = get_repo_dir()
+    if not (repo / ".git").is_dir():
+        raise HTTPException(status_code=404, detail="Git репозиторий не найден")
+
+    res = run_cmd(["git", "pull", "--ff-only"], cwd=repo, timeout=45)
+    output_log = "\n".join(p for p in (res["out"].strip(), res["err"].strip()) if p) or "Готово."
+    if res["code"] != 0:
+        log_action("GIT_PULL", f"ОШИБКА: {output_log}", "error")
+        raise HTTPException(status_code=409, detail=output_log)
+
+    log_action("GIT_PULL", output_log.splitlines()[0][:140], "ok")
+    return {"ok": True, "output": output_log}
+
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
