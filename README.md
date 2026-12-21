@@ -1,6 +1,6 @@
 # DotPilot
 
-Локальная веб-панель (FastAPI + чистый HTML/CSS/JS + SQLite) для удобного управления **dotfiles** на Arch Linux, конвертации чатов ИИ и сборки отчётов по ГОСТ. Выполнена в палитре **Total Black OKLCH** (`#000000` + `#299ff4` / `#0079c3`) с переключением **RU / EN**.
+Локальная веб-панель (FastAPI + чистый HTML/CSS/JS + SQLite) для удобного управления **dotfiles** на Arch Linux, конвертации чатов ИИ и сборки отчётов по ГОСТ. Выполнена в палитре **Zero 246** (`#000000` + `#299ff4` / `#0079c3`) с переключением **RU / EN**.
 
 ## Возможности
 
@@ -67,7 +67,7 @@ dotpilot/
 │   └── converters.py    # Чистка чатов ИИ и сборка ГОСТ DOCX / PDF
 ├── frontend/
 │   ├── index.html       # Разметка интерфейса
-│   ├── styles.css       # Тема Total Black OKLCH
+│   ├── styles.css       # Тема Zero 246
 │   └── app.js           # Логика вкладок, drag-and-drop, i18n (RU/EN)
 ├── requirements.txt     # Зависимости Python
 └── start.sh             # Автонастройка .venv и запуск uvicorn

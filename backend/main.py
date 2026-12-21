@@ -48,7 +48,7 @@ STOW_TARGETS = [
 SEED_TRACKED = [
     ("Zsh + Powerlevel10k", "~/.zshrc", "common/zsh/.zshrc", "Shell", "Основной конфиг оболочки и алиасы"),
     ("Kitty Terminal", "~/.config/kitty/kitty.conf", "common/kitty/.config/kitty/kitty.conf", "Terminal", "Базовый конфиг терминала + theme.conf"),
-    ("Total Black Palette", "~/.config/kitty/theme.conf", "extras/total-black/kitty-theme.conf", "Theme", "Палитра #000000 + #3890ff"),
+    ("Zero 246 Palette", "~/.config/kitty/theme.conf", "extras/total-black/kitty-theme.conf", "Theme", "Палитра #000000 + #3890ff"),
     ("Fastfetch", "~/.config/fastfetch/config.jsonc", "common/fastfetch/.config/fastfetch/config.jsonc", "Terminal", "Компактный вывод инфы о системе"),
     ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "Отключены RFP и QUIC, BetterFox твики"),
     ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland и отключение QUIC"),
@@ -588,10 +588,10 @@ def api_apply_theme():
         ps_res = run_cmd(["systemctl", "--user", "restart", "plasma-plasmashell.service"], timeout=20)
         restarted_shell = ps_res["code"] == 0
 
-    msg = (res["out"] or "Total Black OKLCH применён.").strip()
+    msg = (res["out"] or "Zero 246 применён.").strip()
     if restarted_shell:
         msg += "\nПанель Plasma перезапущена (иконка Arch обновлена)."
-    log_action("THEME_APPLY", "Применена тема Total Black OKLCH" + (" + перезапуск панели" if restarted_shell else ""), "ok")
+    log_action("THEME_APPLY", "Применена тема Zero 246" + (" + перезапуск панели" if restarted_shell else ""), "ok")
     return {"ok": True, "restarted_shell": restarted_shell, "output": msg}
 
 
