@@ -53,6 +53,10 @@ const DICT = {
     stowSub: "Зелёный — правки в системе сразу попадают в папку репозитория",
     toolsTitle: "Скрипты и проверка",
     toolsSub: "Проверка, что установщики не сломаны по синтаксису",
+    btnApplyTheme: "Применить тему",
+    applyingTheme: "Применяю Total Black OKLCH...",
+    themeAppliedToast: "Тема применена!",
+    themeApplyErrToast: "Ошибка применения темы",
     btnCheckSyntax: "Проверить скрипты",
     syntaxHint: "Нажми «Проверить скрипты» после правок install.sh, zapret-update или helium-update.",
     step1: "Отметь файлы галочками",
@@ -221,6 +225,10 @@ const DICT = {
     stowSub: "Green means edits in ~ are stored directly inside the repo",
     toolsTitle: "Scripts & Check",
     toolsSub: "Verify shell scripts have no syntax errors",
+    btnApplyTheme: "Apply theme",
+    applyingTheme: "Applying Total Black OKLCH...",
+    themeAppliedToast: "Theme applied!",
+    themeApplyErrToast: "Failed to apply theme",
     btnCheckSyntax: "Check scripts",
     syntaxHint: "Click «Check scripts» after editing install.sh, zapret-update or helium-update.",
     step1: "Check files to include",
@@ -515,6 +523,31 @@ async function loadOverview() {
 
   renderConvDeps(d.converters);
 }
+
+document.getElementById("btn-apply-theme").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-apply-theme");
+  const box = document.getElementById("syntax-result");
+  btn.disabled = true;
+  box.style.color = "var(--muted)";
+  box.textContent = t("applyingTheme");
+  try {
+    const res = await api("/api/theme/apply", { method: "POST" });
+    state.syntaxTested = true;
+    state.syntaxOk = false;
+    box.style.color = "var(--green)";
+    box.textContent = res.output;
+    toast(t("themeAppliedToast"), "ok");
+    await Promise.all([loadOverview(), loadHistory()]);
+  } catch (e) {
+    state.syntaxTested = true;
+    state.syntaxOk = false;
+    box.style.color = "var(--red)";
+    box.textContent = e.message;
+    toast(t("themeApplyErrToast"), "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.getElementById("btn-check-syntax").addEventListener("click", async () => {
   const box = document.getElementById("syntax-result");

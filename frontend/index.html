@@ -142,7 +142,10 @@
                 <h2 data-i18n="toolsTitle">Скрипты и проверка</h2>
                 <div class="muted small" data-i18n="toolsSub">Проверка, что установщики не сломаны по синтаксису</div>
               </div>
-              <button class="btn btn-primary btn-sm" id="btn-check-syntax" data-i18n="btnCheckSyntax">Проверить скрипты</button>
+              <div class="btn-row">
+                <button class="btn btn-outline btn-sm" id="btn-apply-theme" data-i18n="btnApplyTheme">Применить тему</button>
+                <button class="btn btn-primary btn-sm" id="btn-check-syntax" data-i18n="btnCheckSyntax">Проверить скрипты</button>
+              </div>
             </div>
             <div class="tools-grid" id="tools-grid"></div>
             <div class="console-box mono" id="syntax-result" data-i18n="syntaxHint">Нажми «Проверить скрипты» после правок install.sh, zapret-update или helium-update.</div>
@@ -450,6 +453,6 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

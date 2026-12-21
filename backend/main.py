@@ -562,6 +562,38 @@ def api_check_syntax():
     log_action("SYNTAX_CHECK", f"Проверка {len(existing)} скриптов: {'OK' if ok else res['err']}", "ok" if ok else "error")
     return {"ok": ok, "scripts": existing, "output": res["err"] if not ok else "Все скрипты прошли проверку bash -n без ошибок!"}
 
+@app.post("/api/theme/apply")
+def api_apply_theme():
+    repo = get_repo_dir()
+    script = repo / "extras" / "total-black" / "apply-total-black.sh"
+    if not script.is_file():
+        raise HTTPException(status_code=404, detail=f"Скрипт не найден: {script}")
+
+    res = run_cmd(["bash", str(script)], cwd=script.parent, timeout=45)
+    if res["code"] != 0:
+        err_msg = (res["err"] or res["out"] or "Ошибка запуска apply-total-black.sh").strip()
+        log_action("THEME_APPLY", err_msg, "error")
+        raise HTTPException(status_code=500, detail=err_msg)
+
+    icon_cache = Path.home() / ".cache" / "icon-cache.kcache"
+    if icon_cache.exists():
+        try:
+            icon_cache.unlink()
+        except OSError:
+            pass
+
+    restarted_shell = False
+    ps_active = run_cmd(["systemctl", "--user", "is-active", "--quiet", "plasma-plasmashell.service"])
+    if ps_active["code"] == 0:
+        ps_res = run_cmd(["systemctl", "--user", "restart", "plasma-plasmashell.service"], timeout=20)
+        restarted_shell = ps_res["code"] == 0
+
+    msg = (res["out"] or "Total Black OKLCH применён.").strip()
+    if restarted_shell:
+        msg += "\nПанель Plasma перезапущена (иконка Arch обновлена)."
+    log_action("THEME_APPLY", "Применена тема Total Black OKLCH" + (" + перезапуск панели" if restarted_shell else ""), "ok")
+    return {"ok": True, "restarted_shell": restarted_shell, "output": msg}
+
 
 def read_pkg_file(path: Path) -> set:
     if not path.is_file():
