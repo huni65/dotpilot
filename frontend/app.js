@@ -17,6 +17,8 @@ const state = {
   wpOutUrl: null,
   wpTimer: null,
   wpAbort: null,
+  pdfFiles: [],
+  remoteStatus: null,
 };
 
 const DICT = {
@@ -227,6 +229,43 @@ const DICT = {
     wpRendering: "Перекрашиваю...",
     wpSaving: "Сохраняю полный размер...",
     wpDone: "Обои готовы!",
+    convTabPdf: "PDF & Метаданные",
+    pdfTitle: "PDF-инструменты и чистка метаданных",
+    pdfSub: "PDF → DOCX (pdf2docx + fallback LibreOffice), склейка, сжатие, выбор страниц и удаление метаданных/EXIF",
+    pdfDropTitle: "Перетащи PDF (или картинки для чистки EXIF) или .zip сюда",
+    pdfDropHint: "До 200 МБ • обработка локально, ничего не уходит в сеть",
+    btnPdfRun: "Выполнить",
+    pdfRunning: "Обрабатываю...",
+    pdfDone: "Готово!",
+    pdfOptsTitle: "Режим и параметры",
+    pdfActionLbl: "Операция",
+    pdfActDocx: "PDF → DOCX (редактируемый Word)",
+    pdfActMerge: "Склеить несколько PDF в один",
+    pdfActCompress: "Сжать PDF (уменьшить вес)",
+    pdfActExtract: "Вырезать нужные страницы",
+    pdfActMeta: "Убрать метаданные (PDF и фото)",
+    pdfQualLbl: "Степень сжатия",
+    pdfQualLow: "Бережное (без сжатия картинок)",
+    pdfQualMed: "Среднее (рекомендуется, 120 DPI)",
+    pdfQualStrong: "Сильное (для лимита 5–10 МБ, 85 DPI)",
+    pdfPagesLbl: "Диапазон страниц",
+    pdfHintDocx: "Хорошо работает для текстовых PDF (отчёты, методички, договоры). Если PDF — это скан/фото, нужен OCR.",
+    pdfHintMerge: "Порядок склейки задаётся кнопками ↑ и ↓ прямо в списке файлов. Нужно минимум 2 PDF.",
+    pdfHintCompress: "Уменьшает размер за счёт оптимизации структуры и пересжатия картинок внутри PDF. Процент экономии покажется ниже.",
+    pdfHintExtract: "Укажи нужные страницы через запятую или дефис (например: 1-3, 5, 7-9). Применится к каждому PDF.",
+    pdfHintMeta: "Удаляет автора/программу/XMP из PDF и EXIF/GPS из картинок (PNG, JPG, WebP, BMP).",
+    pdfNeedTwo: "Для склейки нужно минимум 2 PDF-файла",
+    pdfEnterPages: "Укажи диапазон страниц (например: 1-3, 5)",
+    btnClearLog: "Очистить лог",
+    logCleared: "Лог очищен",
+    removedFrom: "Удалено из",
+    dropEmpty: "Браузер не передал файлы при перетаскивании — кликни по рамке (или попробуй в Helium)",
+    dropAdded: "Добавлено файлов:",
+    dropAddedSkip: "Добавлено / пропущено:",
+    dropBadFmt: "Неподдерживаемый формат",
+    svcActive: "active",
+    svcOff: "off",
+    remoteBehind: "новых коммитов на GitHub",
   },
   en: {
     brandSub: "Dotfiles Manager",
@@ -435,6 +474,43 @@ const DICT = {
     wpRendering: "Rendering...",
     wpSaving: "Exporting full-res PNG...",
     wpDone: "Wallpaper ready!",
+    convTabPdf: "PDF & Metadata",
+    pdfTitle: "PDF Tools & Metadata Cleaner",
+    pdfSub: "PDF → DOCX (pdf2docx + LibreOffice fallback), merge, compress, extract pages & strip PDF/EXIF metadata",
+    pdfDropTitle: "Drop PDFs (or images to strip EXIF) or a .zip archive here",
+    pdfDropHint: "Up to 200 MB • processed strictly locally",
+    btnPdfRun: "Run",
+    pdfRunning: "Processing...",
+    pdfDone: "Done!",
+    pdfOptsTitle: "Action & options",
+    pdfActionLbl: "Action",
+    pdfActDocx: "PDF → DOCX (editable Word)",
+    pdfActMerge: "Merge multiple PDFs into one",
+    pdfActCompress: "Compress PDF (reduce size)",
+    pdfActExtract: "Extract specific pages",
+    pdfActMeta: "Strip metadata (PDF & images)",
+    pdfQualLbl: "Compression level",
+    pdfQualLow: "Light (keep image quality)",
+    pdfQualMed: "Medium (recommended, 120 DPI)",
+    pdfQualStrong: "Strong (for 5–10 MB limits, 85 DPI)",
+    pdfPagesLbl: "Page range",
+    pdfHintDocx: "Works best for text-based PDFs (reports, manuals, docs). Scanned/photo PDFs require OCR.",
+    pdfHintMerge: "Use ↑ and ↓ buttons in the file list to set merge order. Requires at least 2 PDFs.",
+    pdfHintCompress: "Optimizes structure and recompresses embedded images. Size savings appear below.",
+    pdfHintExtract: "Enter pages separated by commas or dashes (e.g. 1-3, 5, 7-9). Applied to each PDF.",
+    pdfHintMeta: "Removes author/creator/XMP from PDFs and EXIF/GPS from images (PNG, JPG, WebP, BMP).",
+    pdfNeedTwo: "Select at least 2 PDF files to merge",
+    pdfEnterPages: "Enter a page range (e.g. 1-3, 5)",
+    btnClearLog: "Clear log",
+    logCleared: "Log cleared",
+    removedFrom: "Removed from",
+    dropEmpty: "Browser passed no files on drop — click the box to pick them (or try Helium)",
+    dropAdded: "Files added:",
+    dropAddedSkip: "Added / skipped:",
+    dropBadFmt: "Unsupported format",
+    svcActive: "active",
+    svcOff: "off",
+    remoteBehind: "new commits on GitHub",
   },
 };
 
@@ -513,6 +589,8 @@ function applyLanguage(lang) {
   applyGuideState();
   if (!state.activeDiffPath) document.getElementById("diff-filename").textContent = t("diffPickPrompt");
   if (state.syntaxTested && state.syntaxOk) document.getElementById("syntax-result").textContent = t("syntaxOkMsg");
+  if (typeof syncPullButton === "function") syncPullButton();
+  if (typeof syncPdfControls === "function") syncPdfControls();
 }
 
 document.querySelectorAll(".lang-btn").forEach((btn) => {
@@ -551,6 +629,8 @@ function renderConvDeps(c) {
     item("LibreOffice PDF", c.libreoffice),
     item("Pillow", c.pillow),
     item("NumPy", c.numpy),
+    item("pdf2docx", c.pdf2docx),
+    item("PyMuPDF", c.pymupdf),
   ].join("");
 }
 
@@ -602,6 +682,15 @@ async function loadOverview() {
     `<div class="mini-card"><div><div class="mini-title">${esc(name)}</div><div class="mini-path mono">${esc(sub)}</div></div><span class="badge ${ok ? "badge-green" : "badge-yellow"}">${esc(ok ? t("toolReady") : t("toolMissing"))}</span></div>`
   ).join("");
 
+  const svcHtml = d.services
+    ? [
+        ["zapret2", "zapret2.service", d.services.zapret2, d.services.zapret2 ? t("svcActive") : t("svcOff"), d.services.zapret2 ? "badge-green" : "badge-yellow"],
+        ["DoT DNS", "systemd-resolved", d.services.dot === "yes", d.services.dot, d.services.dot === "yes" ? "badge-green" : d.services.dot === "off" ? "badge-red" : "badge-yellow"],
+      ].map(([name, sub, _ok, lbl, cls]) =>
+        `<div class="mini-card"><div><div class="mini-title">${esc(name)}</div><div class="mini-path mono">${esc(sub)}</div></div><span class="badge ${cls}">${esc(lbl)}</span></div>`
+      ).join("")
+    : "";
+  document.getElementById("tools-grid").innerHTML += svcHtml;
   renderConvDeps(d.converters);
 }
 
@@ -866,13 +955,13 @@ async function extractDroppedItems(dt) {
 function reportDropResult(result, added, skipped, skippedNames = []) {
   const sample = skippedNames.length ? `: ${skippedNames.join(", ")}` : "";
   if (result.items.length === 0) {
-    toast("Браузер не передал файлы при перетаскивании — кликни по рамке и выбери их (или попробуй в Helium)", "err");
+    toast(t("dropEmpty"), "err");
   } else if (added > 0 && skipped > 0) {
-    toast(`Добавлено: ${added} (пропущено ${skipped}${sample})`, "ok");
+    toast(`${t("dropAddedSkip")} ${added} / ${skipped}${sample}`, "ok");
   } else if (added > 0) {
-    toast(`Добавлено файлов: ${added}`, "ok");
+    toast(`${t("dropAdded")} ${added}`, "ok");
   } else if (skipped > 0) {
-    toast(`Неподдерживаемый формат (${skipped}${sample})`, "err");
+    toast(`${t("dropBadFmt")} (${skipped}${sample})`, "err");
   }
 }
 
@@ -1198,9 +1287,27 @@ function renderPackages() {
     .filter((p) => p.toLowerCase().includes(q))
     .map((p) => `<span class="chip mono">${esc(p)}</span>`).join("") || `<span class="muted small">${esc(t("none"))}</span>`;
 
-  document.getElementById("pkg-not-installed-list").innerHTML = d.not_installed_from_repo
-    .filter((p) => p.toLowerCase().includes(q))
-    .map((p) => `<span class="chip mono muted">${esc(p)}</span>`).join("") || `<span class="muted small">${esc(t("allInstalled"))}</span>`;
+  const niEl = document.getElementById("pkg-not-installed-list");
+  const niItems = (d.not_installed_detailed || d.not_installed_from_repo.map((p) => ({ package: p, target: "common" })))
+    .filter((it) => it.package.toLowerCase().includes(q));
+  niEl.innerHTML = "";
+  if (!niItems.length) {
+    niEl.innerHTML = `<span class="muted small">${esc(t("allInstalled"))}</span>`;
+  } else {
+    niItems.forEach((it) => {
+      const chip = document.createElement("span");
+      chip.className = "chip mono muted";
+      chip.title = `common/packages-${it.target}.txt`;
+      chip.textContent = `${it.package} `;
+      const x = document.createElement("button");
+      x.className = "chip-x";
+      x.title = `Remove from ${it.target}`;
+      x.textContent = "×";
+      x.addEventListener("click", () => removePackage(it.package, it.target));
+      chip.appendChild(x);
+      niEl.appendChild(chip);
+    });
+  }
 }
 
 document.getElementById("pkg-filter").addEventListener("input", renderPackages);
@@ -1298,6 +1405,7 @@ document.getElementById("btn-save-repo").addEventListener("click", async () => {
 
 async function refreshAll() {
   await Promise.all([loadOverview(), loadGitStatus(), loadPackages(), loadTracked(), loadHistory()]);
+  loadRemoteStatus();
 }
 
 document.getElementById("btn-refresh-all").addEventListener("click", async () => {
@@ -1546,6 +1654,226 @@ document.getElementById("btn-wp-download").addEventListener("click", async () =>
 });
 
 syncWpControls();
+
+
+function syncPullButton() {
+  const btn = document.getElementById("btn-pull-dotfiles");
+  if (!btn) return;
+  const rs = state.remoteStatus;
+  btn.classList.remove("btn-pull-alert");
+  if (rs && rs.ok && rs.behind > 0) {
+    btn.textContent = `${t("btnPullDotfiles")} (${rs.behind})`;
+    btn.classList.add("btn-pull-alert");
+  } else if (rs && rs.ok && rs.ahead > 0) {
+    btn.textContent = `${t("btnPullDotfiles")} ↑${rs.ahead}`;
+  } else {
+    btn.textContent = t("btnPullDotfiles");
+  }
+}
+
+async function loadRemoteStatus() {
+  try {
+    const rs = await api("/api/git/remote-status");
+    state.remoteStatus = rs;
+    syncPullButton();
+    const banner = document.getElementById("ov-status-banner");
+    const oldBadge = banner ? banner.querySelector(".remote-behind-badge") : null;
+    if (oldBadge) oldBadge.remove();
+    if (banner && rs.ok && rs.behind > 0) {
+      const sp = document.createElement("span");
+      sp.className = "badge badge-blue remote-behind-badge";
+      sp.textContent = `↓ ${rs.behind} ${t("remoteBehind")}`;
+      banner.appendChild(sp);
+    }
+  } catch (_) {}
+}
+
+async function removePackage(pkg, target) {
+  try {
+    const res = await api("/api/packages/remove", { method: "POST", body: JSON.stringify({ package: pkg, target }) });
+    toast(`${t("removedFrom")} ${res.file}`, "ok");
+    await refreshAll();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+const clearLogBtn = document.getElementById("btn-clear-history");
+if (clearLogBtn) {
+  clearLogBtn.addEventListener("click", async () => {
+    try {
+      await api("/api/history", { method: "DELETE" });
+      toast(t("logCleared"), "ok");
+      loadHistory();
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  });
+}
+
+const ALLOWED_PDF_EXT = /\.(pdf|zip|png|jpe?g|webp|bmp)$/i;
+const PDF_HINTS = {
+  to_docx: "pdfHintDocx",
+  merge: "pdfHintMerge",
+  compress: "pdfHintCompress",
+  extract: "pdfHintExtract",
+  strip_meta: "pdfHintMeta",
+};
+
+function syncPdfControls() {
+  const actEl = document.getElementById("pdf-action");
+  if (!actEl) return;
+  const act = actEl.value;
+  document.getElementById("pdf-quality-wrap").classList.toggle("hidden", act !== "compress");
+  document.getElementById("pdf-pages-wrap").classList.toggle("hidden", act !== "extract");
+  const hint = document.getElementById("pdf-mode-hint");
+  if (hint) hint.textContent = t(PDF_HINTS[act] || "pdfHintDocx");
+  renderPdfFiles();
+}
+
+function addPdfItems(items) {
+  let added = 0, skipped = 0;
+  const skippedNames = [];
+  items.forEach(({ file, relPath }) => {
+    if (!ALLOWED_PDF_EXT.test(relPath)) {
+      skipped++;
+      if (skippedNames.length < 3) skippedNames.push(relPath);
+      return;
+    }
+    if (!state.pdfFiles.some((ex) => ex.relPath === relPath && ex.file.size === file.size)) {
+      state.pdfFiles.push({ file, relPath });
+      added++;
+    }
+  });
+  renderPdfFiles();
+  return { added, skipped, skippedNames };
+}
+
+function renderPdfFiles() {
+  const wrap = document.getElementById("pdf-file-list");
+  if (!wrap) return;
+  const isMerge = document.getElementById("pdf-action").value === "merge";
+  wrap.innerHTML = "";
+  state.pdfFiles.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "pdf-row";
+    const name = document.createElement("span");
+    name.className = "pdf-row-name mono";
+    name.title = item.relPath;
+    name.textContent = `${isMerge ? `${idx + 1}. ` : ""}${item.relPath} (${fmtBytes(item.file.size)})`;
+    const acts = document.createElement("div");
+    acts.className = "pdf-row-acts";
+    if (isMerge) {
+      const up = document.createElement("button");
+      up.className = "chip-move";
+      up.textContent = "↑";
+      up.disabled = idx === 0;
+      up.addEventListener("click", () => {
+        [state.pdfFiles[idx - 1], state.pdfFiles[idx]] = [state.pdfFiles[idx], state.pdfFiles[idx - 1]];
+        renderPdfFiles();
+      });
+      const dn = document.createElement("button");
+      dn.className = "chip-move";
+      dn.textContent = "↓";
+      dn.disabled = idx === state.pdfFiles.length - 1;
+      dn.addEventListener("click", () => {
+        [state.pdfFiles[idx], state.pdfFiles[idx + 1]] = [state.pdfFiles[idx + 1], state.pdfFiles[idx]];
+        renderPdfFiles();
+      });
+      acts.append(up, dn);
+    }
+    const x = document.createElement("button");
+    x.className = "chip-x";
+    x.textContent = "×";
+    x.addEventListener("click", () => {
+      state.pdfFiles.splice(idx, 1);
+      renderPdfFiles();
+    });
+    acts.appendChild(x);
+    row.append(name, acts);
+    wrap.appendChild(row);
+  });
+  const has = state.pdfFiles.length > 0;
+  document.getElementById("btn-pdf-run").disabled = !has;
+  document.getElementById("btn-pdf-clear").disabled = !has;
+}
+
+const pdfZone = document.getElementById("pdf-dropzone");
+const pdfInput = document.getElementById("pdf-file-input");
+if (pdfZone && pdfInput) {
+  pdfZone.addEventListener("click", () => pdfInput.click());
+  pdfZone.addEventListener("dragover", (e) => { e.preventDefault(); pdfZone.classList.add("dragover"); });
+  pdfZone.addEventListener("dragleave", () => pdfZone.classList.remove("dragover"));
+  pdfZone.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pdfZone.classList.remove("dragover");
+    const result = await extractDroppedItems(e.dataTransfer);
+    const res = addPdfItems(result.items);
+    reportDropResult(result, res.added, res.skipped, res.skippedNames);
+  });
+  pdfInput.addEventListener("change", () => {
+    const items = Array.from(pdfInput.files || []).map((f) => ({ file: f, relPath: f.name }));
+    const res = addPdfItems(items);
+    reportDropResult({ items }, res.added, res.skipped, res.skippedNames);
+    pdfInput.value = "";
+  });
+  document.getElementById("pdf-action").addEventListener("change", syncPdfControls);
+  document.getElementById("btn-pdf-clear").addEventListener("click", () => {
+    state.pdfFiles = [];
+    document.getElementById("pdf-warnings").classList.add("hidden");
+    renderPdfFiles();
+  });
+  document.getElementById("btn-pdf-run").addEventListener("click", async () => {
+    const act = document.getElementById("pdf-action").value;
+    const pages = document.getElementById("pdf-pages").value.trim();
+    if (!state.pdfFiles.length) return;
+    if (act === "merge" && state.pdfFiles.length < 2) return toast(t("pdfNeedTwo"), "err");
+    if (act === "extract" && !pages) return toast(t("pdfEnterPages"), "err");
+
+    const btn = document.getElementById("btn-pdf-run");
+    const warnBox = document.getElementById("pdf-warnings");
+    warnBox.classList.add("hidden");
+    btn.disabled = true;
+    const origTxt = btn.textContent;
+    btn.textContent = t("pdfRunning");
+    try {
+      const fd = new FormData();
+      state.pdfFiles.forEach((item) => fd.append("files", item.file));
+      fd.append("rel_paths", JSON.stringify(state.pdfFiles.map((item) => item.relPath)));
+      fd.append("action", act);
+      fd.append("pages", pages);
+      fd.append("quality", document.getElementById("pdf-quality").value);
+
+      const res = await fetch("/api/convert/pdf/download", { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      const wHdr = res.headers.get("X-Dotpilot-Warnings");
+      if (wHdr) {
+        try {
+          const warns = JSON.parse(decodeURIComponent(wHdr));
+          if (warns.length) {
+            warnBox.innerHTML = warns.map(esc).join("<br>");
+            warnBox.classList.remove("hidden");
+          }
+        } catch (_) {}
+      }
+      const blob = await res.blob();
+      const fname = parseFilename(res.headers.get("Content-Disposition"), "result.pdf");
+      triggerBlobDownload(blob, fname);
+      toast(`${t("pdfDone")} (${fname})`, "ok");
+      loadHistory();
+    } catch (e) {
+      toast(e.message, "err");
+    } finally {
+      btn.textContent = origTxt;
+      btn.disabled = state.pdfFiles.length === 0;
+    }
+  });
+  syncPdfControls();
+}
 
 applyLanguage(state.lang);
 refreshAll();

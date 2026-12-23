@@ -22,6 +22,8 @@ def get_converter_status() -> dict:
         "libreoffice": (shutil.which("libreoffice") or shutil.which("soffice")) is not None,
         "pillow": importlib.util.find_spec("PIL") is not None,
         "numpy": importlib.util.find_spec("numpy") is not None,
+        "pdf2docx": importlib.util.find_spec("pdf2docx") is not None,
+        "pymupdf": importlib.util.find_spec("pymupdf") is not None,
     }
 
 
@@ -1033,3 +1035,264 @@ def recolor_wallpaper(
         return buf.getvalue(), "image/jpeg", "jpg"
     out_img.save(buf, format="PNG", compress_level=4)
     return buf.getvalue(), "image/png", "png"
+
+
+IMG_META_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+
+def _parse_page_ranges(spec: str, total_pages: int) -> List[int]:
+    s = (spec or "").strip().replace(";", ",").replace(" ", "")
+    if not s:
+        raise RuntimeError("Укажи страницы (например: 1-3, 5, 7-9)")
+    idxs: List[int] = []
+    for part in s.split(","):
+        if not part:
+            continue
+        if "-" in part:
+            a_str, b_str = part.split("-", 1)
+            if (a_str and not a_str.isdigit()) or (b_str and not b_str.isdigit()):
+                raise RuntimeError(f"Неверный диапазон страниц: {part}")
+            a = max(1, int(a_str) if a_str else 1)
+            b = min(total_pages, int(b_str) if b_str else total_pages)
+            if a > b:
+                raise RuntimeError(f"Неверный диапазон {part} (всего страниц: {total_pages})")
+            idxs.extend(range(a - 1, b))
+        elif part.isdigit():
+            p = int(part)
+            if 1 <= p <= total_pages:
+                idxs.append(p - 1)
+            else:
+                raise RuntimeError(f"Страница {p} вне диапазона (всего страниц: {total_pages})")
+        else:
+            raise RuntimeError(f"Неверный номер страницы: {part}")
+    if not idxs:
+        raise RuntimeError(f"Не выбрано ни одной страницы (всего: {total_pages})")
+    return idxs
+
+def _strip_image_metadata(src: Path, dst: Path) -> None:
+    import numpy as np
+    from PIL import Image, ImageOps
+    img = ImageOps.exif_transpose(Image.open(str(src)))
+    if img.mode == "P":
+        img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+    elif img.mode not in ("RGB", "RGBA", "L", "LA"):
+        img = img.convert("RGB")
+    clean = Image.fromarray(np.array(img), mode=img.mode)
+    ext = src.suffix.lower()
+    if ext in (".jpg", ".jpeg"):
+        clean = clean.convert("RGB")
+        clean.save(str(dst), format="JPEG", quality=95)
+    elif ext == ".webp":
+        clean.save(str(dst), format="WEBP", quality=95)
+    elif ext == ".bmp":
+        clean.convert("RGB").save(str(dst), format="BMP")
+    else:
+        clean.save(str(dst), format="PNG")
+
+def _pdf_to_docx_one(pdf_path: Path, out_docx: Path, soffice: Optional[str], lo_profile: Path) -> Optional[str]:
+    err_msg = None
+    try:
+        from pdf2docx import Converter
+        cv = Converter(str(pdf_path))
+        try:
+            cv.convert(str(out_docx))
+        finally:
+            cv.close()
+        if out_docx.is_file() and out_docx.stat().st_size > 0:
+            return None
+    except Exception as e:
+        err_msg = str(e)
+
+    if soffice:
+        lo_out = out_docx.parent / "_lo_fb"
+        lo_out.mkdir(parents=True, exist_ok=True)
+        res = subprocess.run(
+            [
+                soffice,
+                f"-env:UserInstallation={lo_profile.as_uri()}",
+                "--headless",
+                "--infilter=writer_pdf_import",
+                "--convert-to",
+                "docx",
+                "--outdir",
+                str(lo_out),
+                str(pdf_path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+        fb = lo_out / f"{pdf_path.stem}.docx"
+        if res.returncode == 0 and fb.is_file() and fb.stat().st_size > 0:
+            shutil.move(str(fb), str(out_docx))
+            return f"{pdf_path.name}: использован запасной режим LibreOffice"
+    raise RuntimeError(f"Не удалось конвертировать {pdf_path.name}: {err_msg or 'ошибка конвертера'}")
+
+def convert_pdf_tools(
+    files: List[Tuple[str, bytes]],
+    action: str = "to_docx",
+    pages: str = "",
+    quality: str = "medium",
+) -> Tuple[List[Tuple[str, bytes]], List[str]]:
+    if action not in ("to_docx", "merge", "compress", "extract", "strip_meta"):
+        raise RuntimeError("Неизвестная операция PDF")
+
+    if action in ("merge", "compress", "extract", "strip_meta") and importlib.util.find_spec("pymupdf") is None:
+        raise RuntimeError("PyMuPDF не установлен. Перезапусти start.sh")
+    if action == "to_docx" and importlib.util.find_spec("pdf2docx") is None:
+        raise RuntimeError("pdf2docx не установлен. Перезапусти start.sh")
+
+    import pymupdf
+    soffice = shutil.which("libreoffice") or shutil.which("soffice")
+
+    with tempfile.TemporaryDirectory(prefix="dotpilot_pdf_") as td:
+        root = Path(td)
+        in_dir = root / "in"
+        out_dir = root / "out"
+        lo_profile = root / "lo_profile"
+        for d in (in_dir, out_dir, lo_profile):
+            d.mkdir(parents=True, exist_ok=True)
+
+        ordered_paths: List[Path] = []
+        for idx, (fname, data) in enumerate(files):
+            rel = _safe_rel_path(fname)
+            if rel is None:
+                continue
+            slot = in_dir / f"{idx:04d}"
+            slot.mkdir(parents=True, exist_ok=True)
+            target = (slot / rel.name).resolve()
+            if slot.resolve() not in target.parents:
+                continue
+            target.write_bytes(data)
+            if target.suffix.lower() == ".zip":
+                ext_dir = slot / "zipped"
+                ext_dir.mkdir(parents=True, exist_ok=True)
+                _safe_extract_zip(target, ext_dir)
+                inner = sorted((p for p in ext_dir.rglob("*") if p.is_file()), key=lambda p: _natural_key(p.name))
+                ordered_paths.extend(inner)
+            else:
+                ordered_paths.append(target)
+
+        pdf_inputs = [p for p in ordered_paths if p.suffix.lower() == ".pdf"]
+        img_inputs = [p for p in ordered_paths if p.suffix.lower() in IMG_META_EXTS]
+
+        if action == "strip_meta":
+            if not pdf_inputs and not img_inputs:
+                raise RuntimeError("Не найдено ни одного PDF или изображения (PNG/JPG/WebP/BMP)")
+        else:
+            if not pdf_inputs:
+                raise RuntimeError("Не найдено ни одного PDF-файла")
+
+        results: List[Tuple[str, bytes]] = []
+        warnings: List[str] = []
+        used_names: Dict[str, int] = {}
+
+        def unique_name(stem: str, ext: str) -> str:
+            key = f"{stem}{ext}".lower()
+            cnt = used_names.get(key, 0)
+            used_names[key] = cnt + 1
+            return f"{stem}_{cnt + 1}{ext}" if cnt > 0 else f"{stem}{ext}"
+
+        if action == "merge":
+            if len(pdf_inputs) < 2:
+                raise RuntimeError("Для склейки нужно минимум 2 PDF-файла")
+            out_p = out_dir / "merged.pdf"
+            merged = pymupdf.open()
+            try:
+                for p in pdf_inputs:
+                    d = pymupdf.open(str(p))
+                    try:
+                        merged.insert_pdf(d)
+                    finally:
+                        d.close()
+                merged.save(str(out_p), garbage=4, deflate=True)
+            finally:
+                merged.close()
+            results.append(("merged.pdf", out_p.read_bytes()))
+            return results, warnings
+
+        if action == "to_docx":
+            for p in pdf_inputs:
+                oname = unique_name(p.stem, ".docx")
+                op = out_dir / oname
+                try:
+                    w = _pdf_to_docx_one(p, op, soffice, lo_profile)
+                    if w:
+                        warnings.append(w)
+                    results.append((oname, op.read_bytes()))
+                except Exception as e:
+                    warnings.append(str(e))
+            if not results:
+                raise RuntimeError("; ".join(warnings) or "Ошибка конвертации PDF → DOCX")
+            return results, warnings
+
+        if action == "compress":
+            for p in pdf_inputs:
+                oname = unique_name(f"{p.stem}_compressed", ".pdf")
+                op = out_dir / oname
+                orig_sz = p.stat().st_size
+                doc = pymupdf.open(str(p))
+                try:
+                    if quality in ("medium", "strong"):
+                        dpi_t = 120 if quality == "medium" else 85
+                        dpi_th = 150 if quality == "medium" else 100
+                        jq = 72 if quality == "medium" else 52
+                        try:
+                            doc.rewrite_images(
+                                dpi_threshold=dpi_th, dpi_target=dpi_t, quality=jq,
+                                lossy=True, lossless=True, color=True, gray=True,
+                            )
+                        except Exception:
+                            pass
+                    doc.save(str(op), garbage=4, deflate=True, clean=True)
+                finally:
+                    doc.close()
+                new_sz = op.stat().st_size
+                pct = round((1 - (new_sz / orig_sz)) * 100, 1) if orig_sz > 0 else 0.0
+                warnings.append(f"{p.name}: {orig_sz // 1024} KB → {new_sz // 1024} KB ({pct:+}%)")
+                results.append((oname, op.read_bytes()))
+            return results, warnings
+
+        if action == "extract":
+            for p in pdf_inputs:
+                doc = pymupdf.open(str(p))
+                try:
+                    idxs = _parse_page_ranges(pages, len(doc))
+                    out_doc = pymupdf.open()
+                    try:
+                        for i in idxs:
+                            out_doc.insert_pdf(doc, from_page=i, to_page=i)
+                        oname = unique_name(f"{p.stem}_pages", ".pdf")
+                        op = out_dir / oname
+                        out_doc.save(str(op), garbage=4, deflate=True)
+                    finally:
+                        out_doc.close()
+                finally:
+                    doc.close()
+                results.append((oname, op.read_bytes()))
+            return results, warnings
+
+        if action == "strip_meta":
+            for p in pdf_inputs:
+                oname = unique_name(f"{p.stem}_clean", ".pdf")
+                op = out_dir / oname
+                doc = pymupdf.open(str(p))
+                try:
+                    doc.set_metadata({})
+                    try:
+                        doc.del_xml_metadata()
+                    except Exception:
+                        pass
+                    doc.save(str(op), garbage=4, deflate=True)
+                finally:
+                    doc.close()
+                results.append((oname, op.read_bytes()))
+            for p in img_inputs:
+                oname = unique_name(f"{p.stem}_clean", p.suffix.lower())
+                op = out_dir / oname
+                _strip_image_metadata(p, op)
+                results.append((oname, op.read_bytes()))
+            return results, warnings
+
+        return results, warnings

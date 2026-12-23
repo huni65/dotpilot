@@ -19,6 +19,7 @@ from backend.converters import (
     build_gost_outputs,
     clean_chat_content,
     convert_office_to_pdf,
+    convert_pdf_tools,
     get_converter_status,
     load_zero246_palette,
     recolor_wallpaper,
@@ -291,6 +292,22 @@ def api_overview():
         "arch_icon": (home / ".local" / "share" / "icons" / "arch-zero-246.svg").exists(),
     }
 
+    z_state = run_cmd(["systemctl", "is-active", "zapret2"])["out"].strip()
+    sr_state = run_cmd(["systemctl", "is-active", "systemd-resolved"])["out"].strip()
+    dot_conf = Path("/etc/systemd/resolved.conf.d/dot.conf")
+    dot_mode = "off"
+    if sr_state == "active" and dot_conf.is_file():
+        dtxt = dot_conf.read_text(encoding="utf-8", errors="replace")
+        if "DNSOverTLS=yes" in dtxt:
+            dot_mode = "yes"
+        elif "DNSOverTLS=opportunistic" in dtxt:
+            dot_mode = "opportunistic"
+        else:
+            dot_mode = "resolved"
+    elif sr_state == "active":
+        dot_mode = "resolved"
+    services = {"zapret2": z_state == "active", "dot": dot_mode}
+
     return {
         "repo_path": str(repo),
         "repo_ok": repo_ok,
@@ -303,6 +320,7 @@ def api_overview():
         "stow": stow_status,
         "tools": tools,
         "converters": get_converter_status(),
+        "services": services,
     }
 
 
@@ -640,6 +658,15 @@ def api_packages():
     flatpak_installed = set(fp_res["out"].split()) if fp_res["code"] == 0 else set()
     flatpak_missing = sorted(flatpak_installed - flatpak_repo_set)
 
+    not_installed_detailed = []
+    for p in sorted(common_set - installed_all):
+        not_installed_detailed.append({"package": p, "target": "common"})
+    for p in sorted(extra_set - installed_all):
+        if p not in common_set:
+            not_installed_detailed.append({"package": p, "target": "extra"})
+    for p in sorted(flatpak_repo_set - flatpak_installed):
+        not_installed_detailed.append({"package": p, "target": "flatpak"})
+
     return {
         "counts": {
             "total_pacman": len(installed_all),
@@ -654,6 +681,7 @@ def api_packages():
         "foreign_packages": sorted(foreign_all),
         "flatpak_installed": sorted(flatpak_installed),
         "flatpak_missing_from_repo": flatpak_missing,
+        "not_installed_detailed": not_installed_detailed,
     }
 
 
@@ -855,6 +883,112 @@ async def api_convert_wallpaper_download(
         content=out_bytes,
         media_type=media,
         headers={"Content-Disposition": content_disposition(out_name)},
+    )
+
+@app.post("/api/packages/remove")
+def api_packages_remove(req: PackageAddRequest):
+    pkg = req.package.strip()
+    targets = {
+        "common": "common/packages-common.txt",
+        "extra": "common/packages-extra.txt",
+        "flatpak": "common/packages-flatpak.txt",
+    }
+    if req.target not in targets:
+        raise HTTPException(status_code=400, detail="Неизвестный целевой файл")
+    file_path = resolve_repo_file(targets[req.target])
+    existing = read_pkg_file(file_path)
+    if pkg not in existing:
+        raise HTTPException(status_code=404, detail="Пакет не найден в файле")
+    existing.discard(pkg)
+    file_path.write_text(("\n".join(sorted(existing)) + "\n") if existing else "", encoding="utf-8")
+    log_action("PKG_DEL", f"Пакет '{pkg}' удалён из {targets[req.target]}")
+    return {"ok": True, "file": targets[req.target]}
+
+@app.get("/api/git/remote-status")
+def api_git_remote_status():
+    repo = get_repo_dir()
+    if not (repo / ".git").is_dir():
+        return {"ok": False, "ahead": 0, "behind": 0}
+    run_cmd(["git", "fetch", "--quiet"], cwd=repo, timeout=8)
+    rc = run_cmd(["git", "rev-list", "--left-right", "--count", "HEAD...@{u}"], cwd=repo, timeout=5)
+    if rc["code"] != 0:
+        return {"ok": False, "ahead": 0, "behind": 0}
+    parts = rc["out"].strip().split()
+    if len(parts) != 2:
+        return {"ok": False, "ahead": 0, "behind": 0}
+    return {"ok": True, "ahead": int(parts[0]), "behind": int(parts[1])}
+
+@app.delete("/api/history")
+def api_clear_history():
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM history")
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
+
+@app.post("/api/convert/pdf/download")
+async def api_convert_pdf_download(
+    files: List[UploadFile] = File(...),
+    rel_paths: Optional[str] = Form(None),
+    action: str = Form("to_docx"),
+    pages: str = Form(""),
+    quality: str = Form("medium"),
+):
+    parsed_paths: List[str] = []
+    if rel_paths:
+        try:
+            parsed_paths = json.loads(rel_paths)
+        except Exception:
+            parsed_paths = []
+
+    loaded: List[Tuple[str, bytes]] = []
+    total_size = 0
+    for idx, uf in enumerate(files):
+        data = await uf.read()
+        total_size += len(data)
+        if total_size > 200 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Общий размер файлов превышает 200 МБ")
+        rp = parsed_paths[idx] if idx < len(parsed_paths) and isinstance(parsed_paths[idx], str) else (uf.filename or "file.pdf")
+        loaded.append((rp, data))
+
+    try:
+        results, warnings = convert_pdf_tools(loaded, action=action, pages=pages, quality=quality)
+    except RuntimeError as e:
+        log_action("PDF_TOOL", f"{action}: {e}", "error")
+        raise HTTPException(status_code=400, detail=str(e))
+
+    warn_hdr = quote(json.dumps(warnings, ensure_ascii=False), safe="")
+    if len(results) == 1:
+        out_name, out_bytes = results[0]
+        ext = Path(out_name).suffix.lower()
+        media_map = {
+            ".pdf": "application/pdf",
+            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".bmp": "image/bmp",
+        }
+        log_action("PDF_TOOL", f"{action} -> {out_name}")
+        return Response(
+            content=out_bytes,
+            media_type=media_map.get(ext, "application/octet-stream"),
+            headers={"Content-Disposition": content_disposition(out_name), "X-Dotpilot-Warnings": warn_hdr},
+        )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, data in results:
+            zf.writestr(name, data)
+    out_name = f"pdf_tools_{action}_{len(results)}.zip"
+    log_action("PDF_TOOL", f"{action}: {len(results)} файл.")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": content_disposition(out_name), "X-Dotpilot-Warnings": warn_hdr},
     )
 
 if FRONTEND_DIR.exists():

@@ -205,3 +205,22 @@ code { background: var(--surface-2); border: 1px solid var(--border); padding: 1
   background: var(--bg); border-radius: 6px; overflow: hidden;
 }
 .wp-img-box img { max-width: 100%; max-height: 290px; object-fit: contain; border-radius: 6px; display: block; }
+
+.pdf-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.pdf-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+}
+.pdf-row-name { font-size: 12px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-row-acts { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.chip-move {
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+  border-radius: 5px; padding: 1px 6px; font-size: 11px; cursor: pointer;
+}
+.chip-move:hover:not(:disabled) { border-color: var(--blue); color: var(--text); }
+.chip-move:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-pull-alert {
+  border-color: var(--blue) !important;
+  color: var(--blue) !important;
+  background: var(--blue-bg) !important;
+}
