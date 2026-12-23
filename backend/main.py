@@ -15,7 +15,14 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from backend.converters import build_gost_outputs, clean_chat_content, get_converter_status
+from backend.converters import (
+    build_gost_outputs,
+    clean_chat_content,
+    convert_office_to_pdf,
+    get_converter_status,
+    load_zero246_palette,
+    recolor_wallpaper,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -23,7 +30,7 @@ DB_PATH = BASE_DIR / "dotpilot.db"
 DEFAULT_REPO = Path.home() / ".local" / "share" / "dotfiles"
 
 MAX_CHAT_BYTES = 50 * 1024 * 1024
-MAX_MD_TOTAL_BYTES = 100 * 1024 * 1024
+MAX_MD_TOTAL_BYTES = 200 * 1024 * 1024
 
 app = FastAPI(title="DotPilot API", version="2.0.0")
 
@@ -743,6 +750,112 @@ def api_git_pull():
 
     log_action("GIT_PULL", output_log.splitlines()[0][:140], "ok")
     return {"ok": True, "output": output_log}
+
+MAX_WALLPAPER_BYTES = 40 * 1024 * 1024
+
+MAX_OFFICE_TOTAL_BYTES = 200 * 1024 * 1024
+
+@app.post("/api/convert/office/download")
+async def api_convert_office_download(
+    files: List[UploadFile] = File(...),
+    rel_paths: Optional[str] = Form(None),
+):
+    parsed_paths: List[str] = []
+    if rel_paths:
+        try:
+            parsed_paths = json.loads(rel_paths)
+        except Exception:
+            parsed_paths = []
+
+    loaded: List[Tuple[str, bytes]] = []
+    total_size = 0
+    for idx, uf in enumerate(files):
+        data = await uf.read()
+        total_size += len(data)
+        if total_size > MAX_OFFICE_TOTAL_BYTES:
+            raise HTTPException(status_code=413, detail="Общий размер файлов превышает 200 МБ")
+        rp = parsed_paths[idx] if idx < len(parsed_paths) and isinstance(parsed_paths[idx], str) else (uf.filename or "document.docx")
+        loaded.append((rp, data))
+
+    try:
+        results, warnings = convert_office_to_pdf(loaded)
+    except RuntimeError as e:
+        log_action("CONV_PDF", str(e), "error")
+        raise HTTPException(status_code=503, detail=str(e))
+
+    warn_hdr = quote(json.dumps(warnings, ensure_ascii=False), safe="")
+    if len(results) == 1:
+        out_name, out_bytes = results[0]
+        log_action("CONV_PDF", f"Сконвертирован {out_name}")
+        return Response(
+            content=out_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": content_disposition(out_name), "X-Dotpilot-Warnings": warn_hdr},
+        )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, data in results:
+            zf.writestr(name, data)
+    out_name = f"converted_pdfs_{len(results)}.zip"
+    log_action("CONV_PDF", f"Пакетная конвертация в PDF: {len(results)} файл.")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": content_disposition(out_name), "X-Dotpilot-Warnings": warn_hdr},
+    )
+
+@app.post("/api/convert/wallpaper/preview")
+async def api_convert_wallpaper_preview(
+    file: UploadFile = File(...),
+    mode: str = Form("smooth"),
+    preset: str = Form("cool"),
+    strength: float = Form(0.85),
+    smoothness: float = Form(0.10),
+    darkness: float = Form(0.0),
+):
+    raw = await file.read()
+    if len(raw) > MAX_WALLPAPER_BYTES:
+        raise HTTPException(status_code=413, detail="Файл больше 40 МБ")
+    try:
+        pal = load_zero246_palette(get_repo_dir())
+        out_bytes, media, _ = recolor_wallpaper(
+            raw, pal, mode=mode, preset=preset,
+            strength=strength, smoothness=smoothness, darkness=darkness, preview=True,
+        )
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    return Response(content=out_bytes, media_type=media)
+
+@app.post("/api/convert/wallpaper/download")
+async def api_convert_wallpaper_download(
+    file: UploadFile = File(...),
+    mode: str = Form("smooth"),
+    preset: str = Form("cool"),
+    strength: float = Form(0.85),
+    smoothness: float = Form(0.10),
+    darkness: float = Form(0.0),
+):
+    raw = await file.read()
+    if len(raw) > MAX_WALLPAPER_BYTES:
+        raise HTTPException(status_code=413, detail="Файл больше 40 МБ")
+    try:
+        pal = load_zero246_palette(get_repo_dir())
+        out_bytes, media, ext = recolor_wallpaper(
+            raw, pal, mode=mode, preset=preset,
+            strength=strength, smoothness=smoothness, darkness=darkness, preview=False,
+        )
+    except RuntimeError as e:
+        log_action("CONV_WP", str(e), "error")
+        raise HTTPException(status_code=503, detail=str(e))
+    stem = re.sub(r'[\\/:*?"<>|]+', "_", Path(file.filename or "wallpaper").stem).strip() or "wallpaper"
+    out_name = f"{stem}_zero246.{ext}"
+    log_action("CONV_WP", f"{file.filename} ({mode}/{preset}) -> {out_name}")
+    return Response(
+        content=out_bytes,
+        media_type=media,
+        headers={"Content-Disposition": content_disposition(out_name)},
+    )
 
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")

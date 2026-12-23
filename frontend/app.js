@@ -11,6 +11,12 @@ const state = {
   chatFile: null,
   chatPreviewText: "",
   mdFiles: [],
+  officeFiles: [],
+  wpFile: null,
+  wpOrigUrl: null,
+  wpOutUrl: null,
+  wpTimer: null,
+  wpAbort: null,
 };
 
 const DICT = {
@@ -189,6 +195,38 @@ const DICT = {
     mdBuilding: "Собираю документ...",
     mdDone: "Документ готов!",
     mdWarnTitle: "Предупреждения при сборке:",
+    convTabOffice: "DOCX → PDF",
+    convTabWp: "Обои → Zero 246",
+    officeTitle: "Пакетная конвертация DOCX / Office → PDF",
+    officeSub: "Сохраняет твою вёрстку 1-в-1 через LibreOffice • принимает .docx, .doc, .odt, .rtf, .pptx, .xlsx, папки и .zip",
+    officeDropTitle: "Перетащи документы, папку или .zip архив сюда",
+    officeDropHint: "1 файл скачается сразу как .pdf • несколько — одним архивом .zip (до 200 МБ)",
+    btnOfficeBuild: "Конвертировать в PDF",
+    officeBuilding: "Конвертирую в PDF...",
+    officeDone: "PDF готовы!",
+    wpTitle: "Перекраска обоев в Zero 246",
+    wpSub: "Обработка локально в OKLab строго по твоему palette.json • экспорт в PNG без артефактов",
+    wpDropTitle: "Перетащи картинку сюда или нажми для выбора",
+    wpDropHint: "PNG, JPG, WebP, BMP • до 40 МБ",
+    wpModeLbl: "Режим",
+    wpModeSmooth: "Плавная палитра (Smooth)",
+    wpModeDuotone: "Дуотон OLED (Синий)",
+    wpModeTint: "Мягкий сдвиг (Tint)",
+    wpPresetLbl: "Оттенки",
+    wpPresetCool: "Только холодные (Zero 246)",
+    wpPresetFull: "Вся палитра (28 цветов)",
+    wpStrengthLbl: "Сила эффекта",
+    wpSmoothLbl: "Плавность переходов",
+    wpDarkLbl: "Затемнение (OLED)",
+    btnWpDownload: "Скачать PNG",
+    btnWpReset: "Сбросить настройки",
+    wpPreviewTitle: "Предпросмотр",
+    wpOrigLbl: "Оригинал",
+    wpOutLbl: "Zero 246",
+    wpWaitImg: "Выбери картинку слева",
+    wpRendering: "Перекрашиваю...",
+    wpSaving: "Сохраняю полный размер...",
+    wpDone: "Обои готовы!",
   },
   en: {
     brandSub: "Dotfiles Manager",
@@ -365,6 +403,38 @@ const DICT = {
     mdBuilding: "Building document...",
     mdDone: "Document ready!",
     mdWarnTitle: "Build warnings:",
+    convTabOffice: "DOCX → PDF",
+    convTabWp: "Wallpaper → Zero 246",
+    officeTitle: "Batch DOCX / Office → PDF Converter",
+    officeSub: "Preserves your layout 1-to-1 via LibreOffice • accepts .docx, .doc, .odt, .rtf, .pptx, .xlsx, folders & .zip",
+    officeDropTitle: "Drop documents, a folder, or a .zip archive here",
+    officeDropHint: "1 file downloads directly as .pdf • multiple as a .zip archive (up to 200 MB)",
+    btnOfficeBuild: "Convert to PDF",
+    officeBuilding: "Converting to PDF...",
+    officeDone: "PDFs ready!",
+    wpTitle: "Wallpaper Recolor → Zero 246",
+    wpSub: "Processed locally in OKLab from palette.json • lossless PNG export",
+    wpDropTitle: "Drop an image here or click to browse",
+    wpDropHint: "PNG, JPG, WebP, BMP • up to 40 MB",
+    wpModeLbl: "Mode",
+    wpModeSmooth: "Smooth Palette",
+    wpModeDuotone: "OLED Blue Duotone",
+    wpModeTint: "Soft Tint",
+    wpPresetLbl: "Colors",
+    wpPresetCool: "Cool only (Zero 246)",
+    wpPresetFull: "Full palette (28 colors)",
+    wpStrengthLbl: "Strength",
+    wpSmoothLbl: "Smoothness",
+    wpDarkLbl: "Darkness (OLED)",
+    btnWpDownload: "Download PNG",
+    btnWpReset: "Reset sliders",
+    wpPreviewTitle: "Preview",
+    wpOrigLbl: "Original",
+    wpOutLbl: "Zero 246",
+    wpWaitImg: "Pick an image on the left",
+    wpRendering: "Rendering...",
+    wpSaving: "Exporting full-res PNG...",
+    wpDone: "Wallpaper ready!",
   },
 };
 
@@ -433,6 +503,7 @@ function applyLanguage(lang) {
     const k = el.dataset.i18n;
     if (k === "syntaxHint" && state.syntaxTested) return;
     if (k === "chatDropTitle" && state.chatFile) return;
+    if (k === "wpDropTitle" && state.wpFile) return;
     el.textContent = t(k);
   });
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
@@ -478,6 +549,8 @@ function renderConvDeps(c) {
     item("python-docx", c.python_docx),
     item("python-multipart", c.python_multipart),
     item("LibreOffice PDF", c.libreoffice),
+    item("Pillow", c.pillow),
+    item("NumPy", c.numpy),
   ].join("");
 }
 
@@ -768,6 +841,48 @@ function triggerBlobDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+
+async function extractDroppedItems(dt) {
+  const rawFiles = Array.from((dt && dt.files) || []);
+  const fileItems = Array.from((dt && dt.items) || []).filter((it) => it.kind === "file");
+  const entries = fileItems
+    .map((it) => (typeof it.webkitGetAsEntry === "function" ? it.webkitGetAsEntry() : null))
+    .filter(Boolean);
+
+  if (entries.some((en) => en.isDirectory)) {
+    try {
+      const groups = await Promise.all(entries.map((en) => traverseEntry(en)));
+      const flat = groups.flat();
+      if (flat.length > 0) return { items: flat, rawCount: rawFiles.length };
+    } catch (_) {}
+  }
+
+  return {
+    items: rawFiles.map((f) => ({ file: f, relPath: f.name })),
+    rawCount: rawFiles.length,
+  };
+}
+
+function reportDropResult(result, added, skipped, skippedNames = []) {
+  const sample = skippedNames.length ? `: ${skippedNames.join(", ")}` : "";
+  if (result.items.length === 0) {
+    toast("Браузер не передал файлы при перетаскивании — кликни по рамке и выбери их (или попробуй в Helium)", "err");
+  } else if (added > 0 && skipped > 0) {
+    toast(`Добавлено: ${added} (пропущено ${skipped}${sample})`, "ok");
+  } else if (added > 0) {
+    toast(`Добавлено файлов: ${added}`, "ok");
+  } else if (skipped > 0) {
+    toast(`Неподдерживаемый формат (${skipped}${sample})`, "err");
+  }
+}
+
+window.addEventListener("dragover", (e) => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) e.preventDefault();
+});
+window.addEventListener("drop", (e) => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) e.preventDefault();
+});
+
 function bindDropzone(zone, input, onFiles) {
   zone.addEventListener("click", () => input.click());
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
@@ -866,13 +981,21 @@ document.getElementById("btn-chat-copy").addEventListener("click", async () => {
 const ALLOWED_MD_EXT = /\.(md|zip|png|jpe?g|webp|svg|gif)$/i;
 
 function addMdItems(items) {
+  let added = 0, skipped = 0;
+  const skippedNames = [];
   items.forEach(({ file, relPath }) => {
-    if (!ALLOWED_MD_EXT.test(relPath)) return;
+    if (!ALLOWED_MD_EXT.test(relPath)) {
+      skipped++;
+      if (skippedNames.length < 3) skippedNames.push(relPath);
+      return;
+    }
     if (!state.mdFiles.some((ex) => ex.relPath === relPath && ex.file.size === file.size)) {
       state.mdFiles.push({ file, relPath });
+      added++;
     }
   });
   renderMdFiles();
+  return { added, skipped, skippedNames };
 }
 
 function readAllEntries(reader) {
@@ -936,14 +1059,11 @@ mdZone.addEventListener("dragover", (e) => { e.preventDefault(); mdZone.classLis
 mdZone.addEventListener("dragleave", () => mdZone.classList.remove("dragover"));
 mdZone.addEventListener("drop", async (e) => {
   e.preventDefault();
+  e.stopPropagation();
   mdZone.classList.remove("dragover");
-  const entries = Array.from(e.dataTransfer.items || []).map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
-  if (entries.length) {
-    const groups = await Promise.all(entries.map((en) => traverseEntry(en)));
-    addMdItems(groups.flat());
-  } else if (e.dataTransfer.files && e.dataTransfer.files.length) {
-    addMdItems(Array.from(e.dataTransfer.files).map((f) => ({ file: f, relPath: f.name })));
-  }
+  const result = await extractDroppedItems(e.dataTransfer);
+  const res = addMdItems(result.items);
+  reportDropResult(result, res.added, res.skipped, res.skippedNames);
 });
 
 mdFileInput.addEventListener("change", () => {
@@ -1184,6 +1304,248 @@ document.getElementById("btn-refresh-all").addEventListener("click", async () =>
   await refreshAll();
   toast(t("refreshed"), "ok");
 });
+
+
+const ALLOWED_OFFICE_EXT = /\.(docx?|docm|dotx|dotm|f?odt|rtf|pptx?|pptm|odp|xlsx?|xlsm|ods|csv|zip)$/i;
+
+function addOfficeItems(items) {
+  let added = 0, skipped = 0;
+  const skippedNames = [];
+  items.forEach(({ file, relPath }) => {
+    if (!ALLOWED_OFFICE_EXT.test(relPath)) {
+      skipped++;
+      if (skippedNames.length < 3) skippedNames.push(relPath);
+      return;
+    }
+    if (!state.officeFiles.some((ex) => ex.relPath === relPath && ex.file.size === file.size)) {
+      state.officeFiles.push({ file, relPath });
+      added++;
+    }
+  });
+  renderOfficeFiles();
+  return { added, skipped, skippedNames };
+}
+
+function renderOfficeFiles() {
+  const wrap = document.getElementById("office-file-list");
+  wrap.innerHTML = "";
+  state.officeFiles.forEach((item, idx) => {
+    const chip = document.createElement("span");
+    chip.className = "chip mono";
+    chip.title = item.relPath;
+    chip.textContent = `${item.relPath} (${fmtBytes(item.file.size)}) `;
+    const x = document.createElement("button");
+    x.className = "chip-x";
+    x.textContent = "×";
+    x.addEventListener("click", () => {
+      state.officeFiles.splice(idx, 1);
+      renderOfficeFiles();
+    });
+    chip.appendChild(x);
+    wrap.appendChild(chip);
+  });
+  const has = state.officeFiles.length > 0;
+  document.getElementById("btn-office-build").disabled = !has;
+  document.getElementById("btn-office-clear").disabled = !has;
+}
+
+const offZone = document.getElementById("office-dropzone");
+const offFileInput = document.getElementById("office-file-input");
+const offDirInput = document.getElementById("office-dir-input");
+
+offZone.addEventListener("click", () => offFileInput.click());
+offZone.addEventListener("dragover", (e) => { e.preventDefault(); offZone.classList.add("dragover"); });
+offZone.addEventListener("dragleave", () => offZone.classList.remove("dragover"));
+offZone.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  offZone.classList.remove("dragover");
+  const result = await extractDroppedItems(e.dataTransfer);
+  const res = addOfficeItems(result.items);
+  reportDropResult(result, res.added, res.skipped, res.skippedNames);
+});
+
+offFileInput.addEventListener("change", () => {
+  addOfficeItems(Array.from(offFileInput.files || []).map((f) => ({ file: f, relPath: f.name })));
+  offFileInput.value = "";
+});
+
+document.getElementById("btn-office-pick-dir").addEventListener("click", () => offDirInput.click());
+offDirInput.addEventListener("change", () => {
+  addOfficeItems(Array.from(offDirInput.files || []).map((f) => ({ file: f, relPath: f.webkitRelativePath || f.name })));
+  offDirInput.value = "";
+});
+
+document.getElementById("btn-office-clear").addEventListener("click", () => {
+  state.officeFiles = [];
+  document.getElementById("office-warnings").classList.add("hidden");
+  renderOfficeFiles();
+});
+
+document.getElementById("btn-office-build").addEventListener("click", async () => {
+  if (!state.officeFiles.length) return;
+  const btn = document.getElementById("btn-office-build");
+  const warnBox = document.getElementById("office-warnings");
+  warnBox.classList.add("hidden");
+  btn.disabled = true;
+  const origTxt = btn.textContent;
+  btn.textContent = t("officeBuilding");
+  try {
+    const fd = new FormData();
+    state.officeFiles.forEach((item) => fd.append("files", item.file));
+    fd.append("rel_paths", JSON.stringify(state.officeFiles.map((item) => item.relPath)));
+
+    const res = await fetch("/api/convert/office/download", { method: "POST", body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const wHdr = res.headers.get("X-Dotpilot-Warnings");
+    if (wHdr) {
+      try {
+        const warns = JSON.parse(decodeURIComponent(wHdr));
+        if (warns.length) {
+          warnBox.innerHTML = `<strong>${esc(t("mdWarnTitle"))}</strong><br>${warns.map(esc).join("<br>")}`;
+          warnBox.classList.remove("hidden");
+        }
+      } catch (_) {}
+    }
+    const blob = await res.blob();
+    const fname = parseFilename(res.headers.get("Content-Disposition"), "converted.pdf");
+    triggerBlobDownload(blob, fname);
+    toast(`${t("officeDone")} (${fname})`, "ok");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.textContent = origTxt;
+    btn.disabled = state.officeFiles.length === 0;
+  }
+});
+
+function syncWpControls() {
+  const mode = document.getElementById("wp-mode").value;
+  document.getElementById("wp-preset-wrap").classList.toggle("hidden", mode !== "smooth");
+  document.getElementById("wp-smooth-wrap").classList.toggle("hidden", mode !== "smooth");
+  document.getElementById("wp-strength-val").textContent = `${document.getElementById("wp-strength").value}%`;
+  document.getElementById("wp-smoothness-val").textContent = (Number(document.getElementById("wp-smoothness").value) / 100).toFixed(2);
+  const dk = Number(document.getElementById("wp-darkness").value);
+  document.getElementById("wp-darkness-val").textContent = `${dk > 0 ? "+" : ""}${dk}%`;
+}
+
+function buildWpFormData() {
+  const fd = new FormData();
+  fd.append("file", state.wpFile);
+  fd.append("mode", document.getElementById("wp-mode").value);
+  fd.append("preset", document.getElementById("wp-preset").value);
+  fd.append("strength", String(Number(document.getElementById("wp-strength").value) / 100));
+  fd.append("smoothness", String(Number(document.getElementById("wp-smoothness").value) / 100));
+  fd.append("darkness", String(Number(document.getElementById("wp-darkness").value) / 100));
+  return fd;
+}
+
+async function renderWpPreview() {
+  if (!state.wpFile) return;
+  if (state.wpAbort) state.wpAbort.abort();
+  state.wpAbort = new AbortController();
+  const statusEl = document.getElementById("wp-status");
+  const outBox = document.getElementById("wp-out-box");
+  statusEl.textContent = t("wpRendering");
+  try {
+    const res = await fetch("/api/convert/wallpaper/preview", {
+      method: "POST",
+      body: buildWpFormData(),
+      signal: state.wpAbort.signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    if (state.wpOutUrl) URL.revokeObjectURL(state.wpOutUrl);
+    state.wpOutUrl = URL.createObjectURL(blob);
+    outBox.innerHTML = `<img src="${state.wpOutUrl}" alt="Zero 246">`;
+    statusEl.textContent = "";
+    document.getElementById("btn-wp-download").disabled = false;
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    statusEl.textContent = "";
+    outBox.innerHTML = `<span class="red small">${esc(e.message)}</span>`;
+    document.getElementById("btn-wp-download").disabled = true;
+  }
+}
+
+function scheduleWpPreview() {
+  syncWpControls();
+  if (!state.wpFile) return;
+  clearTimeout(state.wpTimer);
+  state.wpTimer = setTimeout(renderWpPreview, 180);
+}
+
+bindDropzone(
+  document.getElementById("wp-dropzone"),
+  document.getElementById("wp-file-input"),
+  (files) => {
+    const f = files[0];
+    if (!f) return;
+    state.wpFile = f;
+    document.getElementById("wp-file-label").textContent = `${f.name} (${fmtBytes(f.size)})`;
+    if (state.wpOrigUrl) URL.revokeObjectURL(state.wpOrigUrl);
+    state.wpOrigUrl = URL.createObjectURL(f);
+    document.getElementById("wp-orig-box").innerHTML = `<img src="${state.wpOrigUrl}" alt="Original">`;
+    document.getElementById("btn-wp-reset").disabled = false;
+    syncWpControls();
+    renderWpPreview();
+  }
+);
+
+["wp-mode", "wp-preset"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", () => {
+    syncWpControls();
+    if (state.wpFile) renderWpPreview();
+  });
+});
+
+["wp-strength", "wp-smoothness", "wp-darkness"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", scheduleWpPreview);
+});
+
+document.getElementById("btn-wp-reset").addEventListener("click", () => {
+  document.getElementById("wp-mode").value = "smooth";
+  document.getElementById("wp-preset").value = "cool";
+  document.getElementById("wp-strength").value = "85";
+  document.getElementById("wp-smoothness").value = "10";
+  document.getElementById("wp-darkness").value = "0";
+  syncWpControls();
+  if (state.wpFile) renderWpPreview();
+});
+
+document.getElementById("btn-wp-download").addEventListener("click", async () => {
+  if (!state.wpFile) return;
+  const btn = document.getElementById("btn-wp-download");
+  const statusEl = document.getElementById("wp-status");
+  btn.disabled = true;
+  statusEl.textContent = t("wpSaving");
+  try {
+    const res = await fetch("/api/convert/wallpaper/download", { method: "POST", body: buildWpFormData() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const fname = parseFilename(res.headers.get("Content-Disposition"), "wallpaper_zero246.png");
+    triggerBlobDownload(blob, fname);
+    toast(`${t("wpDone")} (${fname})`, "ok");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    statusEl.textContent = "";
+    btn.disabled = false;
+  }
+});
+
+syncWpControls();
 
 applyLanguage(state.lang);
 refreshAll();

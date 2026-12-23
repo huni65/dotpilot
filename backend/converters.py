@@ -20,6 +20,8 @@ def get_converter_status() -> dict:
         or importlib.util.find_spec("python_multipart") is not None,
         "pandoc": shutil.which("pandoc") is not None,
         "libreoffice": (shutil.which("libreoffice") or shutil.which("soffice")) is not None,
+        "pillow": importlib.util.find_spec("PIL") is not None,
+        "numpy": importlib.util.find_spec("numpy") is not None,
     }
 
 
@@ -690,6 +692,46 @@ def _safe_extract_zip(zip_path: Path, dest_dir: Path) -> None:
                 shutil.copyfileobj(src, dst)
 
 
+OFFICE_EXTS = {
+    ".docx", ".doc", ".docm", ".dotx", ".dotm",
+    ".odt", ".fodt", ".rtf",
+    ".pptx", ".ppt", ".pptm", ".odp",
+    ".xlsx", ".xls", ".xlsm", ".ods", ".csv",
+}
+
+def _unpack_inputs(files: List[Tuple[str, bytes]], in_dir: Path) -> None:
+    for fname, data in files:
+        rel = _safe_rel_path(fname)
+        if rel is None:
+            continue
+        target = (in_dir / rel).resolve()
+        if in_dir.resolve() not in target.parents:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        if target.suffix.lower() == ".zip":
+            _safe_extract_zip(target, target.parent)
+
+def _run_libreoffice_pdf(soffice: str, lo_profile: Path, inputs: List[Path], out_dir: Path, timeout: int = 180):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return subprocess.run(
+        [
+            soffice,
+            f"-env:UserInstallation={lo_profile.as_uri()}",
+            "--headless",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(out_dir),
+            *[str(p) for p in inputs],
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
+
 def build_gost_outputs(
     files: List[Tuple[str, bytes]],
     output_mode: str = "docx",
@@ -718,36 +760,25 @@ def build_gost_outputs(
         for d in (in_dir, tmp_md_dir, docx_dir, pdf_dir, lo_profile):
             d.mkdir(parents=True, exist_ok=True)
 
-        for fname, data in files:
-            rel = _safe_rel_path(fname)
-            if rel is None:
-                continue
-            target = (in_dir / rel).resolve()
-            if in_dir.resolve() not in target.parents:
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-            if target.suffix.lower() == ".zip":
-                _safe_extract_zip(target, target.parent)
+        _unpack_inputs(files, in_dir)
 
         md_files = sorted(
             (p for p in in_dir.rglob("*") if p.is_file() and p.suffix.lower() == ".md"),
             key=lambda p: _natural_key(p.name),
         )
         if not md_files:
-            raise RuntimeError("Не найдено ни одного .md файла (добавь .md или .zip с .md внутри)")
+            raise RuntimeError("Не найдено ни одного .md файла (для готовых .docx используй вкладку DOCX → PDF)")
 
         all_warnings: List[str] = []
         docx_paths: List[Path] = []
         used_stems: Dict[str, int] = {}
 
         for md in md_files:
-            stem = md.stem
-            cnt = used_stems.get(stem, 0)
-            used_stems[stem] = cnt + 1
-            out_stem = f"{stem}_{cnt + 1}" if cnt > 0 else stem
+            cnt = used_stems.get(md.stem, 0)
+            used_stems[md.stem] = cnt + 1
+            out_stem = f"{md.stem}_{cnt + 1}" if cnt > 0 else md.stem
 
-            search_roots = []
+            search_roots: List[Path] = []
             for r in (md.parent, in_dir, md.parent / "images", in_dir / "images"):
                 if r.is_dir() and r not in search_roots:
                     search_roots.append(r)
@@ -756,14 +787,13 @@ def build_gost_outputs(
             all_warnings.extend(warnings)
 
             out_docx = docx_dir / f"{out_stem}.docx"
-            res_path = os.pathsep.join(str(r) for r in search_roots)
             res = subprocess.run(
                 [
                     "pandoc",
                     str(tmp_md),
                     "-f",
                     "markdown+pipe_tables+tex_math_dollars",
-                    f"--resource-path={res_path}",
+                    f"--resource-path={os.pathsep.join(str(r) for r in search_roots)}",
                     "-o",
                     str(out_docx),
                 ],
@@ -785,38 +815,221 @@ def build_gost_outputs(
             )
             docx_paths.append(out_docx)
 
-        pdf_paths: List[Path] = []
-        if output_mode in ("pdf", "both") and soffice and docx_paths:
-            res = subprocess.run(
-                [
-                    soffice,
-                    f"-env:UserInstallation={lo_profile.as_uri()}",
-                    "--headless",
-                    "--convert-to",
-                    "pdf",
-                    "--outdir",
-                    str(pdf_dir),
-                    *[str(p) for p in docx_paths],
-                ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=120,
-            )
-            if res.returncode != 0:
-                raise RuntimeError(f"Ошибка LibreOffice PDF: {res.stderr.strip() or res.stdout.strip()}")
-            for dp in docx_paths:
-                pdf_p = pdf_dir / f"{dp.stem}.pdf"
-                if pdf_p.is_file():
-                    pdf_paths.append(pdf_p)
-
         results: List[Tuple[str, bytes]] = []
         if output_mode in ("docx", "both"):
             for dp in docx_paths:
                 results.append((dp.name, dp.read_bytes()))
-        if output_mode in ("pdf", "both"):
-            for pp in pdf_paths:
-                results.append((pp.name, pp.read_bytes()))
+
+        if output_mode in ("pdf", "both") and soffice and docx_paths:
+            res = _run_libreoffice_pdf(soffice, lo_profile, docx_paths, pdf_dir, timeout=120)
+            if res.returncode != 0:
+                raise RuntimeError(f"Ошибка LibreOffice PDF: {res.stderr.strip() or res.stdout.strip()}")
+            for dp in docx_paths:
+                pdf_p = pdf_dir / f"{dp.stem}.pdf"
+                if pdf_p.is_file() and pdf_p.stat().st_size > 0:
+                    results.append((pdf_p.name, pdf_p.read_bytes()))
+                else:
+                    all_warnings.append(f"Не удалось собрать PDF: {dp.name}")
 
         return results, all_warnings
+
+def convert_office_to_pdf(files: List[Tuple[str, bytes]]) -> Tuple[List[Tuple[str, bytes]], List[str]]:
+    soffice = shutil.which("libreoffice") or shutil.which("soffice")
+    if not soffice:
+        raise RuntimeError("LibreOffice не найден. Установи: sudo pacman -S --needed libreoffice-fresh")
+
+    with tempfile.TemporaryDirectory(prefix="dotpilot_office_") as td:
+        root = Path(td)
+        in_dir = root / "in"
+        stage_dir = root / "stage"
+        pdf_dir = root / "pdf"
+        lo_profile = root / "lo_profile"
+        for d in (in_dir, stage_dir, pdf_dir, lo_profile):
+            d.mkdir(parents=True, exist_ok=True)
+
+        _unpack_inputs(files, in_dir)
+
+        src_docs = sorted(
+            (p for p in in_dir.rglob("*") if p.is_file() and p.suffix.lower() in OFFICE_EXTS),
+            key=lambda p: _natural_key(p.name),
+        )
+        if not src_docs:
+            raise RuntimeError("Не найдено ни одного документа (.docx, .doc, .odt, .rtf, .pptx, .xlsx или .zip)")
+
+        staged = []
+        used_stems: Dict[str, int] = {}
+        for doc in src_docs:
+            cnt = used_stems.get(doc.stem, 0)
+            used_stems[doc.stem] = cnt + 1
+            out_stem = f"{doc.stem}_{cnt + 1}" if cnt > 0 else doc.stem
+            dst = stage_dir / f"{out_stem}{doc.suffix.lower()}"
+            shutil.copy2(doc, dst)
+            staged.append((doc.name, out_stem, dst))
+
+        res = _run_libreoffice_pdf(soffice, lo_profile, [x[2] for x in staged], pdf_dir, timeout=180)
+
+        results: List[Tuple[str, bytes]] = []
+        warnings: List[str] = []
+        for orig_name, out_stem, _ in staged:
+            pdf_p = pdf_dir / f"{out_stem}.pdf"
+            if pdf_p.is_file() and pdf_p.stat().st_size > 0:
+                results.append((f"{out_stem}.pdf", pdf_p.read_bytes()))
+            else:
+                warnings.append(f"Не удалось сконвертировать: {orig_name}")
+
+        if not results:
+            detail = res.stderr.strip() or res.stdout.strip() or "неизвестная ошибка LibreOffice"
+            raise RuntimeError(f"Ошибка LibreOffice PDF: {detail}")
+
+        return results, warnings
+
+def load_zero246_palette(repo_dir: Path) -> dict:
+    for rel in ("extras/zero-246/palette.json", "extras/total-black/palette.json"):
+        p = repo_dir / rel
+        if p.is_file():
+            return json.loads(p.read_text(encoding="utf-8"))
+    raise RuntimeError("palette.json не найден в папке dotfiles (extras/zero-246/palette.json)")
+
+def _hex_to_srgb_arr(hex_list):
+    import numpy as np
+    rows = []
+    for hx in hex_list:
+        h = hx.lstrip("#")
+        rows.append([int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0])
+    return np.array(rows, dtype=np.float32)
+
+def _srgb_to_oklab(rgb):
+    import numpy as np
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, np.power(np.clip((rgb + 0.055) / 1.055, 0.0, 1.0), 2.4))
+    r, g, b = lin[..., 0], lin[..., 1], lin[..., 2]
+    l = np.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    m = np.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    s = np.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+    a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+    bv = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    return np.stack((L, a, bv), axis=-1).astype(np.float32)
+
+def _oklab_to_srgb(lab):
+    import numpy as np
+    L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    l_ = L + 0.3963377774 * a + 0.2158037573 * b
+    m_ = L - 0.1055613458 * a - 0.0638541728 * b
+    s_ = L - 0.0894841775 * a - 1.2914855480 * b
+    l, m, s = l_ * l_ * l_, m_ * m_ * m_, s_ * s_ * s_
+    r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    bv = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    lin = np.clip(np.stack((r, g, bv), axis=-1), 0.0, 1.0)
+    srgb = np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * np.power(lin, 1.0 / 2.4) - 0.055)
+    return np.clip(srgb, 0.0, 1.0).astype(np.float32)
+
+def recolor_wallpaper(
+    raw_bytes: bytes,
+    pal: dict,
+    mode: str = "smooth",
+    preset: str = "cool",
+    strength: float = 0.85,
+    smoothness: float = 0.10,
+    darkness: float = 0.0,
+    preview: bool = False,
+) -> Tuple[bytes, str, str]:
+    import io, math
+    try:
+        import numpy as np
+        from PIL import Image, ImageOps
+    except ImportError:
+        raise RuntimeError("Не установлены pillow / numpy. Перезапусти start.sh или выполни .venv/bin/pip install -r requirements.txt")
+
+    if mode not in ("smooth", "duotone", "tint"):
+        mode = "smooth"
+    strength = max(0.0, min(1.0, float(strength)))
+    sigma = max(0.03, min(0.28, float(smoothness)))
+    darkness = max(-0.5, min(0.5, float(darkness)))
+
+    s, tx, bl, ac = pal["surfaces"], pal["text"], pal["blue"], pal["accents"]
+
+    try:
+        img = Image.open(io.BytesIO(raw_bytes))
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        raise RuntimeError("Не удалось открыть изображение (поддерживаются PNG, JPG, WebP, BMP)")
+
+    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        bg = Image.new("RGBA", rgba.size, (0, 0, 0, 255))
+        img = Image.alpha_composite(bg, rgba).convert("RGB")
+    else:
+        img = img.convert("RGB")
+
+    if preview:
+        img.thumbnail((1100, 1100), Image.Resampling.LANCZOS)
+
+    arr = np.asarray(img, dtype=np.float32) / 255.0
+    h, w, _ = arr.shape
+    flat_rgb = arr.reshape(-1, 3)
+    out_rgb = np.empty_like(flat_rgb)
+
+    if preset == "full":
+        hexes = list(s.values()) + list(tx.values()) + list(bl.values()) + list(ac.values())
+    else:
+        cool_keys = ("cyan", "cyan_dim", "teal", "teal_dim", "indigo", "indigo_dim")
+        hexes = list(s.values()) + list(tx.values()) + list(bl.values()) + [ac[k] for k in cool_keys if k in ac]
+    pal_lab = _srgb_to_oklab(_hex_to_srgb_arr(list(dict.fromkeys(hexes))))
+
+    ramp_hexes = [s["void"], s["mantle"], bl["soft"], bl["tint"], bl["button"], bl["primary"], bl["ice"], tx["text"]]
+    ramp_lab = _srgb_to_oklab(_hex_to_srgb_arr(ramp_hexes))
+    ramp_order = np.argsort(ramp_lab[:, 0])
+    ramp_lab = ramp_lab[ramp_order]
+    ramp_L = ramp_lab[:, 0]
+
+    gamma = 2.0 ** (darkness * 2.0)
+    inv_2s2 = 1.0 / (2.0 * sigma * sigma)
+    anchor_rad = math.radians(float(pal.get("anchor_hue", 246.0)))
+    ax, ay = math.cos(anchor_rad), math.sin(anchor_rad)
+
+    chunk = 160_000
+    for i in range(0, flat_rgb.shape[0], chunk):
+        sl = flat_rgb[i : i + chunk]
+        lab = _srgb_to_oklab(sl)
+        orig_lab = lab.copy()
+
+        if abs(darkness) > 1e-4:
+            lab[:, 0] = np.power(np.clip(lab[:, 0], 0.0, 1.0), gamma)
+
+        if mode == "smooth":
+            diff = lab[:, None, :] - pal_lab[None, :, :]
+            d2 = np.sum(diff * diff, axis=2)
+            d2_min = np.min(d2, axis=1, keepdims=True)
+            weights = np.exp(-(d2 - d2_min) * inv_2s2)
+            weights /= np.sum(weights, axis=1, keepdims=True)
+            mapped = weights @ pal_lab
+        elif mode == "duotone":
+            L = np.clip(lab[:, 0], 0.0, 1.0)
+            mL = np.interp(L, ramp_L, ramp_lab[:, 0])
+            ma = np.interp(L, ramp_L, ramp_lab[:, 1])
+            mb = np.interp(L, ramp_L, ramp_lab[:, 2])
+            mapped = np.stack((mL, ma, mb), axis=-1).astype(np.float32)
+        else:
+            L = np.clip(lab[:, 0], 0.0, 1.0)
+            a_ch = lab[:, 1]
+            b_ch = lab[:, 2]
+            chroma = np.sqrt(a_ch * a_ch + b_ch * b_ch)
+            mid_mask = 4.0 * L * (1.0 - L)
+            t_c = np.clip(chroma * 0.72 + 0.018 * mid_mask, 0.0, 0.14)
+            ma = a_ch * 0.22 + (t_c * ax) * 0.78
+            mb = b_ch * 0.22 + (t_c * ay) * 0.78
+            mapped = np.stack((L, ma, mb), axis=-1).astype(np.float32)
+
+        blended = orig_lab * (1.0 - strength) + mapped * strength
+        out_rgb[i : i + chunk] = _oklab_to_srgb(blended)
+
+    out_arr = np.round(out_rgb.reshape(h, w, 3) * 255.0).astype(np.uint8)
+    out_img = Image.fromarray(out_arr, mode="RGB")
+
+    buf = io.BytesIO()
+    if preview:
+        out_img.save(buf, format="JPEG", quality=90)
+        return buf.getvalue(), "image/jpeg", "jpg"
+    out_img.save(buf, format="PNG", compress_level=4)
+    return buf.getvalue(), "image/png", "png"

@@ -194,3 +194,14 @@ code { background: var(--surface-2); border: 1px solid var(--border); padding: 1
   .stats-grid, .guide-grid, .two-col, .git-layout { grid-template-columns: 1fr; }
   .git-files-panel, .diff-panel { height: auto; min-height: 360px; }
 }
+
+.subtabs { flex-wrap: wrap; }
+.range-head { display: flex; justify-content: space-between; align-items: center; }
+.slider { width: 100%; accent-color: var(--blue); cursor: pointer; }
+.wp-preview-grid { display: flex; flex-direction: column; gap: 14px; }
+.wp-img-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.wp-img-box {
+  min-height: 180px; max-height: 290px; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); border-radius: 6px; overflow: hidden;
+}
+.wp-img-box img { max-width: 100%; max-height: 290px; object-fit: contain; border-radius: 6px; display: block; }

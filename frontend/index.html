@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DotPilot — Dotfiles Manager</title>
-  <link rel="stylesheet" href="/static/styles.css?v=7">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
 </head>
 <body>
   <div class="app-shell">
@@ -203,6 +203,8 @@
         <div class="subtabs" id="conv-subtabs">
           <button class="subtab-btn active" data-subtab="chat" data-i18n="convTabChat">Чат ИИ → Чистый текст</button>
           <button class="subtab-btn" data-subtab="md" data-i18n="convTabMd">Markdown → ГОСТ DOCX / PDF</button>
+          <button class="subtab-btn" data-subtab="office" data-i18n="convTabOffice">DOCX → PDF</button>
+          <button class="subtab-btn" data-subtab="wallpaper" data-i18n="convTabWp">Обои → Zero 246</button>
         </div>
 
         <div class="conv-pane active" id="conv-pane-chat">
@@ -349,6 +351,123 @@
             </div>
           </div>
         </div>
+
+        <div class="conv-pane" id="conv-pane-office">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 data-i18n="officeTitle">Пакетная конвертация DOCX / Office → PDF</h2>
+                <div class="muted small" data-i18n="officeSub">Сохраняет твою вёрстку 1-в-1 через LibreOffice • принимает .docx, .doc, .odt, .rtf, .pptx, .xlsx, папки и .zip</div>
+              </div>
+            </div>
+
+            <div class="dropzone" id="office-dropzone">
+              <input type="file" id="office-file-input" multiple accept=".docx,.doc,.odt,.rtf,.pptx,.ppt,.odp,.xlsx,.xls,.ods,.zip" hidden>
+              <input type="file" id="office-dir-input" webkitdirectory directory multiple hidden>
+              <div class="drop-icon">⬇</div>
+              <div class="drop-title" data-i18n="officeDropTitle">Перетащи документы, папку или .zip архив сюда</div>
+              <div class="muted small" data-i18n="officeDropHint">1 файл скачается сразу как .pdf • несколько — одним архивом .zip (до 200 МБ)</div>
+            </div>
+
+            <div class="chip-wrap mt-12" id="office-file-list"></div>
+
+            <div class="btn-row mt-14">
+              <button class="btn btn-primary" id="btn-office-build" disabled data-i18n="btnOfficeBuild">Конвертировать в PDF</button>
+              <button class="btn btn-outline" id="btn-office-pick-dir" type="button" data-i18n="btnMdPickDir">Выбрать папку</button>
+              <button class="btn btn-ghost" id="btn-office-clear" disabled data-i18n="btnReset">Очистить список</button>
+            </div>
+            <div class="warn-box hidden mt-12" id="office-warnings"></div>
+          </div>
+        </div>
+
+        <div class="conv-pane" id="conv-pane-wallpaper">
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 data-i18n="wpTitle">Перекраска обоев в Zero 246</h2>
+                  <div class="muted small" data-i18n="wpSub">Обработка локально в OKLab строго по твоему palette.json • экспорт в PNG без артефактов</div>
+                </div>
+              </div>
+
+              <div class="dropzone" id="wp-dropzone">
+                <input type="file" id="wp-file-input" accept=".png,.jpg,.jpeg,.webp,.bmp" hidden>
+                <div class="drop-icon">⬇</div>
+                <div class="drop-title" id="wp-file-label" data-i18n="wpDropTitle">Перетащи картинку сюда или нажми для выбора</div>
+                <div class="muted small" data-i18n="wpDropHint">PNG, JPG, WebP, BMP • до 40 МБ</div>
+              </div>
+
+              <div class="form-grid mt-14">
+                <div class="field">
+                  <label class="muted small" for="wp-mode" data-i18n="wpModeLbl">Режим</label>
+                  <select id="wp-mode" class="input">
+                    <option value="smooth" data-i18n="wpModeSmooth">Плавная палитра (Smooth)</option>
+                    <option value="duotone" data-i18n="wpModeDuotone">Дуотон OLED (Синий)</option>
+                    <option value="tint" data-i18n="wpModeTint">Мягкий сдвиг (Tint)</option>
+                  </select>
+                </div>
+                <div class="field" id="wp-preset-wrap">
+                  <label class="muted small" for="wp-preset" data-i18n="wpPresetLbl">Оттенки</label>
+                  <select id="wp-preset" class="input">
+                    <option value="cool" data-i18n="wpPresetCool">Только холодные (Zero 246)</option>
+                    <option value="full" data-i18n="wpPresetFull">Вся палитра (28 цветов)</option>
+                  </select>
+                </div>
+
+                <div class="field span-2">
+                  <div class="range-head">
+                    <label class="muted small" for="wp-strength" data-i18n="wpStrengthLbl">Сила эффекта</label>
+                    <span class="mono small accent" id="wp-strength-val">85%</span>
+                  </div>
+                  <input type="range" id="wp-strength" class="slider" min="0" max="100" value="85">
+                </div>
+
+                <div class="field span-2" id="wp-smooth-wrap">
+                  <div class="range-head">
+                    <label class="muted small" for="wp-smoothness" data-i18n="wpSmoothLbl">Плавность переходов</label>
+                    <span class="mono small accent" id="wp-smoothness-val">0.10</span>
+                  </div>
+                  <input type="range" id="wp-smoothness" class="slider" min="3" max="28" value="10">
+                </div>
+
+                <div class="field span-2">
+                  <div class="range-head">
+                    <label class="muted small" for="wp-darkness" data-i18n="wpDarkLbl">Затемнение (OLED)</label>
+                    <span class="mono small accent" id="wp-darkness-val">0%</span>
+                  </div>
+                  <input type="range" id="wp-darkness" class="slider" min="-50" max="50" value="0">
+                </div>
+              </div>
+
+              <div class="btn-row mt-14">
+                <button class="btn btn-primary" id="btn-wp-download" disabled data-i18n="btnWpDownload">Скачать PNG</button>
+                <button class="btn btn-ghost" id="btn-wp-reset" disabled data-i18n="btnWpReset">Сбросить настройки</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 data-i18n="wpPreviewTitle">Предпросмотр</h2>
+                <span class="muted small mono" id="wp-status"></span>
+              </div>
+              <div class="wp-preview-grid">
+                <div class="wp-img-card">
+                  <div class="muted small mb-12" data-i18n="wpOrigLbl">Оригинал</div>
+                  <div class="wp-img-box" id="wp-orig-box">
+                    <span class="muted small" data-i18n="wpWaitImg">Выбери картинку слева</span>
+                  </div>
+                </div>
+                <div class="wp-img-card">
+                  <div class="muted small mb-12" data-i18n="wpOutLbl">Zero 246</div>
+                  <div class="wp-img-box" id="wp-out-box">
+                    <span class="muted small">—</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </section>
 
       <section class="tab-view" id="tab-packages">
@@ -454,6 +573,6 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>
