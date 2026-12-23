@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="626" viewBox="0 0 960 626">
+<defs>
+<clipPath id="acc_0"><rect x="40.0" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_1"><rect x="151.2" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_2"><rect x="262.5" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_3"><rect x="373.8" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_4"><rect x="485.0" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_5"><rect x="596.2" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_6"><rect x="707.5" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+<clipPath id="acc_7"><rect x="818.8" y="416" width="101.2" height="114" rx="10" ry="10"/></clipPath>
+</defs>
+<rect x="0.5" y="0.5" width="959" height="625" rx="18" fill="#070b0e" stroke="#1b2127"/>
+<circle cx="50" cy="42" r="8" fill="#299ff4"/>
+<circle cx="68" cy="42" r="5" fill="#0079c3"/>
+<text x="86" y="49" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="23" font-weight="700">Zero 246</text>
+<text x="920" y="47" text-anchor="end" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="12">OKLCH · H 246° · WCAG 2.1 · 28 colors</text>
+<line x1="40" y1="80" x2="920" y2="80" stroke="#1b2127"/>
+<text x="40" y="108" fill="#8e969f" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">SURFACES</text>
+<rect x="40.0" y="122" width="117.1" height="56" rx="10" fill="#000000" stroke="#1b2127"/>
+<text x="40.0" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">void</text>
+<text x="40.0" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#000000</text>
+<rect x="167.1" y="122" width="117.1" height="56" rx="10" fill="#030506" stroke="#1b2127"/>
+<text x="167.1" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">base</text>
+<text x="167.1" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#030506</text>
+<rect x="294.3" y="122" width="117.1" height="56" rx="10" fill="#070b0e" stroke="#1b2127"/>
+<text x="294.3" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">mantle</text>
+<text x="294.3" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#070b0e</text>
+<rect x="421.4" y="122" width="117.1" height="56" rx="10" fill="#0d1115" stroke="#1b2127"/>
+<text x="421.4" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">surface0</text>
+<text x="421.4" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#0d1115</text>
+<rect x="548.6" y="122" width="117.1" height="56" rx="10" fill="#13181c" stroke="#1b2127"/>
+<text x="548.6" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">surface1</text>
+<text x="548.6" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#13181c</text>
+<rect x="675.7" y="122" width="117.1" height="56" rx="10" fill="#1b2127" stroke="#1b2127"/>
+<text x="675.7" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">surface2</text>
+<text x="675.7" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#1b2127</text>
+<rect x="802.9" y="122" width="117.1" height="56" rx="10" fill="#272d34" stroke="#1b2127"/>
+<text x="802.9" y="196" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">surface3</text>
+<text x="802.9" y="212" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#272d34</text>
+<text x="40" y="250" fill="#8e969f" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">TEXT (VS #000000)</text>
+<rect x="40.0" y="264" width="78.4" height="56" rx="10" fill="#000000" stroke="#1b2127"/>
+<text x="79.2" y="300" text-anchor="middle" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Aa</text>
+<text x="40.0" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">text</text>
+<text x="40.0" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#f2f2f2</text>
+<text x="40.0" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">18.8:1</text>
+<rect x="126.4" y="264" width="78.4" height="56" rx="10" fill="#000000" stroke="#1b2127"/>
+<text x="165.6" y="300" text-anchor="middle" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Aa</text>
+<text x="126.4" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">subtext1</text>
+<text x="126.4" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#cad2da</text>
+<text x="126.4" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">13.7:1</text>
+<rect x="212.8" y="264" width="78.4" height="56" rx="10" fill="#000000" stroke="#1b2127"/>
+<text x="252.0" y="300" text-anchor="middle" fill="#8e969f" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Aa</text>
+<text x="212.8" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">subtext0</text>
+<text x="212.8" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#8e969f</text>
+<text x="212.8" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">7.0:1</text>
+<rect x="299.2" y="264" width="78.4" height="56" rx="10" fill="#000000" stroke="#1b2127"/>
+<text x="338.4" y="300" text-anchor="middle" fill="#717c86" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Aa</text>
+<text x="299.2" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">overlay1</text>
+<text x="299.2" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#717c86</text>
+<text x="299.2" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">4.9:1</text>
+<rect x="385.6" y="264" width="78.4" height="56" rx="10" fill="#000000" stroke="#1b2127"/>
+<text x="424.8" y="300" text-anchor="middle" fill="#4d565f" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Aa</text>
+<text x="385.6" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">overlay0</text>
+<text x="385.6" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#4d565f</text>
+<text x="385.6" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">2.8:1</text>
+<text x="496.0" y="250" fill="#8e969f" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">PRIMARY BLUE</text>
+<rect x="496.0" y="264" width="78.4" height="56" rx="10" fill="#299ff4" stroke="none"/>
+<text x="496.0" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">primary</text>
+<text x="496.0" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#299ff4</text>
+<text x="496.0" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">7.4:1</text>
+<rect x="582.4" y="264" width="78.4" height="56" rx="10" fill="#0079c3" stroke="none"/>
+<text x="582.4" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">button</text>
+<text x="582.4" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#0079c3</text>
+<text x="582.4" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">W 4.6:1</text>
+<rect x="668.8" y="264" width="78.4" height="56" rx="10" fill="#021f35" stroke="#1b2127"/>
+<text x="668.8" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">soft</text>
+<text x="668.8" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#021f35</text>
+<text x="668.8" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">1.2:1</text>
+<rect x="755.2" y="264" width="78.4" height="56" rx="10" fill="#003d66" stroke="#1b2127"/>
+<text x="755.2" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">tint</text>
+<text x="755.2" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#003d66</text>
+<text x="755.2" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">1.9:1</text>
+<rect x="841.6" y="264" width="78.4" height="56" rx="10" fill="#73bbf9" stroke="none"/>
+<text x="841.6" y="338" fill="#cad2da" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">ice</text>
+<text x="841.6" y="353" fill="#8e969f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10.5">#73bbf9</text>
+<text x="841.6" y="367" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="9.5">10.2:1</text>
+<text x="40" y="402" fill="#8e969f" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">ACCENTS · BRIGHT / DIM</text>
+<g clip-path="url(#acc_0)">
+<rect x="40.0" y="416" width="101.2" height="70" fill="#46ccda"/>
+<rect x="40.0" y="486" width="101.2" height="44" fill="#0098a4"/>
+</g>
+<text x="40.0" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">cyan</text>
+<text x="40.0" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#46ccda</text>
+<text x="40.0" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #0098a4</text>
+<g clip-path="url(#acc_1)">
+<rect x="151.2" y="416" width="101.2" height="70" fill="#52c8b4"/>
+<rect x="151.2" y="486" width="101.2" height="44" fill="#049886"/>
+</g>
+<text x="151.2" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">teal</text>
+<text x="151.2" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#52c8b4</text>
+<text x="151.2" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #049886</text>
+<g clip-path="url(#acc_2)">
+<rect x="262.5" y="416" width="101.2" height="70" fill="#67cd87"/>
+<rect x="262.5" y="486" width="101.2" height="44" fill="#389d5c"/>
+</g>
+<text x="262.5" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">green</text>
+<text x="262.5" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#67cd87</text>
+<text x="262.5" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #389d5c</text>
+<g clip-path="url(#acc_3)">
+<rect x="373.8" y="416" width="101.2" height="70" fill="#e7c275"/>
+<rect x="373.8" y="486" width="101.2" height="44" fill="#b39042"/>
+</g>
+<text x="373.8" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">yellow</text>
+<text x="373.8" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#e7c275</text>
+<text x="373.8" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #b39042</text>
+<g clip-path="url(#acc_4)">
+<rect x="485.0" y="416" width="101.2" height="70" fill="#f4975b"/>
+<rect x="485.0" y="486" width="101.2" height="44" fill="#c26d32"/>
+</g>
+<text x="485.0" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">peach</text>
+<text x="485.0" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#f4975b</text>
+<text x="485.0" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #c26d32</text>
+<g clip-path="url(#acc_5)">
+<rect x="596.2" y="416" width="101.2" height="70" fill="#f6787f"/>
+<rect x="596.2" y="486" width="101.2" height="44" fill="#c34e58"/>
+</g>
+<text x="596.2" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">red</text>
+<text x="596.2" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#f6787f</text>
+<text x="596.2" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #c34e58</text>
+<g clip-path="url(#acc_6)">
+<rect x="707.5" y="416" width="101.2" height="70" fill="#e687b9"/>
+<rect x="707.5" y="486" width="101.2" height="44" fill="#b55f8d"/>
+</g>
+<text x="707.5" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">rose</text>
+<text x="707.5" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#e687b9</text>
+<text x="707.5" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #b55f8d</text>
+<g clip-path="url(#acc_7)">
+<rect x="818.8" y="416" width="101.2" height="70" fill="#909df2"/>
+<rect x="818.8" y="486" width="101.2" height="44" fill="#6872c0"/>
+</g>
+<text x="818.8" y="550" fill="#f2f2f2" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">indigo</text>
+<text x="818.8" y="566" fill="#cad2da" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="11">#909df2</text>
+<text x="818.8" y="581" fill="#717c86" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">dim #6872c0</text>
+<text x="40" y="608" fill="#4d565f" font-family="JetBrains Mono, JetBrainsMono Nerd Font, monospace" font-size="10">palette.json · Zero 246</text>
+</svg>

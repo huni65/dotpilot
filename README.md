@@ -2,7 +2,7 @@
 
 Локальная веб-панель (FastAPI + чистый HTML/CSS/JS + SQLite) для управления **dotfiles** на Arch Linux, конвертации документов и чатов ИИ, PDF-инструментов и перекраски обоев в палитру **Zero 246** (`#000000` + `#299ff4` / `#0079c3`, **RU / EN**).
 
-![Zero 246 Palette](https://raw.githubusercontent.com/huni65/dotfiles/main/extras/zero-246/palette.svg)
+![Zero 246 Palette](assets/palette.svg)
 
 ## Возможности
 
