@@ -17,9 +17,9 @@ if [ "$REQ_HASH" != "$OLD_HASH" ]; then
 fi
 
 echo "========================================="
-echo " DotPilot запущен!"
-echo " Интерфейс: http://127.0.0.1:8000"
-echo " API Docs:  http://127.0.0.1:8000/docs"
-echo " Для остановки нажми Ctrl+C"
+echo " DotPilot is running"
+echo " UI:       http://127.0.0.1:8000"
+echo " API Docs: http://127.0.0.1:8000/docs"
+echo " Press Ctrl+C to stop"
 echo "========================================="
 exec .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
