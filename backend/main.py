@@ -577,6 +577,8 @@ def api_check_syntax():
         "install.sh",
         "extras/scripts/zapret-update",
         "extras/scripts/helium-update",
+        "extras/scripts/throne-update",
+        "extras/scripts/hpwnr-update",
         "extras/zero-246/apply-zero-246.sh",
     ]
     existing = [s for s in scripts if (repo / s).is_file()]
