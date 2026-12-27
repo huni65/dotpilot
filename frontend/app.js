@@ -18,6 +18,7 @@ const state = {
   wpTimer: null,
   wpAbort: null,
   pdfFiles: [],
+  pdfPrevUrl: null,
   remoteStatus: null,
 };
 
@@ -767,6 +768,16 @@ async function loadGitStatus() {
     state.gitFiles = d.files;
     const validSet = new Set(d.files.map((f) => f.path));
     state.selectedPaths.forEach((p) => { if (!validSet.has(p)) state.selectedPaths.delete(p); });
+    if (state.activeDiffPath && !validSet.has(state.activeDiffPath)) {
+      state.activeDiffPath = null;
+      document.getElementById("diff-filename").textContent = t("diffPickPrompt");
+      document.getElementById("diff-content").innerHTML = `<div class="empty-state">${esc(t("diffEmptyPrompt"))}</div>`;
+    } else if (state.activeDiffPath) {
+      const curItem = d.files.find((f) => f.path === state.activeDiffPath);
+      if (curItem && curItem.kind === "deleted" && /\.(png|jpe?g|webp|gif|bmp)$/i.test(curItem.path)) {
+        document.getElementById("diff-content").innerHTML = `<div class="empty-state muted">--- Deleted: ${esc(curItem.path)}</div>`;
+      }
+    }
     renderGitFiles();
   } catch (e) {
     document.getElementById("git-files-list").innerHTML = `<div class="empty-state">${esc(e.message)}</div>`;
@@ -818,13 +829,30 @@ async function loadDiff(path) {
   document.getElementById("diff-filename").textContent = path;
   const contentEl = document.getElementById("diff-content");
   contentEl.innerHTML = `<div class="empty-state">${esc(t("diffLoading"))}</div>`;
+
+  const fileItem = state.gitFiles.find((f) => f.path === path);
+  const isDeleted = Boolean(fileItem && fileItem.kind === "deleted");
+  const isImg = /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(path);
+  const isSvg = /\.svg$/i.test(path);
+  const imgUrl = `/api/git/raw?path=${encodeURIComponent(path)}&t=${Date.now()}`;
+  const imgHtml = isImg && !isDeleted
+    ? `<div class="diff-img-box"><img src="${imgUrl}" alt="${esc(path)}" onerror="this.parentElement.remove()"></div>`
+    : "";
+
+  if (isImg && !isSvg) {
+    contentEl.innerHTML = isDeleted
+      ? `<div class="empty-state muted">--- Deleted: ${esc(path)}</div>`
+      : imgHtml + `<div class="empty-state small">${esc(path)}</div>`;
+    return;
+  }
+
   try {
     const d = await api(`/api/git/diff?path=${encodeURIComponent(path)}`);
     if (!d.diff) {
-      contentEl.innerHTML = `<div class="empty-state">${esc(t("diffNoText"))}</div>`;
+      contentEl.innerHTML = imgHtml || `<div class="empty-state">${esc(t("diffNoText"))}</div>`;
       return;
     }
-    contentEl.innerHTML = d.diff.split("\n").map((ln) => {
+    const textHtml = d.diff.split("\n").map((ln) => {
       let cls = "";
       if (ln.startsWith("+++") || ln.startsWith("---") || ln.startsWith("diff ") || ln.startsWith("index ")) cls = "diff-meta";
       else if (ln.startsWith("@@")) cls = "diff-hunk";
@@ -832,6 +860,7 @@ async function loadDiff(path) {
       else if (ln.startsWith("-")) cls = "diff-del";
       return `<div class="diff-line ${cls}">${esc(ln) || " "}</div>`;
     }).join("");
+    contentEl.innerHTML = imgHtml + textHtml;
   } catch (e) {
     contentEl.innerHTML = `<div class="empty-state red">${esc(e.message)}</div>`;
   }
@@ -1822,6 +1851,9 @@ if (pdfZone && pdfInput) {
   document.getElementById("btn-pdf-clear").addEventListener("click", () => {
     state.pdfFiles = [];
     document.getElementById("pdf-warnings").classList.add("hidden");
+    document.getElementById("pdf-preview-wrap").classList.add("hidden");
+    document.getElementById("pdf-preview-frame").src = "about:blank";
+    if (state.pdfPrevUrl) { URL.revokeObjectURL(state.pdfPrevUrl); state.pdfPrevUrl = null; }
     renderPdfFiles();
   });
   document.getElementById("btn-pdf-run").addEventListener("click", async () => {
@@ -1863,6 +1895,13 @@ if (pdfZone && pdfInput) {
       const blob = await res.blob();
       const fname = parseFilename(res.headers.get("Content-Disposition"), "result.pdf");
       triggerBlobDownload(blob, fname);
+      if (fname.toLowerCase().endsWith(".pdf")) {
+        if (state.pdfPrevUrl) URL.revokeObjectURL(state.pdfPrevUrl);
+        state.pdfPrevUrl = URL.createObjectURL(blob);
+        document.getElementById("pdf-preview-name").textContent = fname;
+        document.getElementById("pdf-preview-frame").src = state.pdfPrevUrl;
+        document.getElementById("pdf-preview-wrap").classList.remove("hidden");
+      }
       toast(`${t("pdfDone")} (${fname})`, "ok");
       loadHistory();
     } catch (e) {
@@ -1873,6 +1912,115 @@ if (pdfZone && pdfInput) {
     }
   });
   syncPdfControls();
+}
+
+
+const pdfPrevClose = document.getElementById("btn-pdf-preview-close");
+if (pdfPrevClose) {
+  pdfPrevClose.addEventListener("click", () => {
+    document.getElementById("pdf-preview-wrap").classList.add("hidden");
+    document.getElementById("pdf-preview-frame").src = "about:blank";
+    if (state.pdfPrevUrl) {
+      URL.revokeObjectURL(state.pdfPrevUrl);
+      state.pdfPrevUrl = null;
+    }
+  });
+}
+
+const cmdkModal = document.getElementById("modal-cmdk");
+const cmdkInput = document.getElementById("cmdk-input");
+const cmdkList = document.getElementById("cmdk-list");
+let cmdkIdx = 0;
+let cmdkFiltered = [];
+
+function openSubtab(sub) {
+  switchTab("convert");
+  const btn = document.querySelector(`.subtab-btn[data-subtab="${sub}"]`);
+  if (btn) btn.click();
+}
+
+function getCmdkItems() {
+  const ru = state.lang === "ru";
+  return [
+    { label: ru ? "Главная (Overview)" : "Home (Overview)", group: "Tab", kw: "home overview главная", run: () => switchTab("overview") },
+    { label: ru ? "Сохранить в Git" : "Save to Git", group: "Tab", kw: "git commit push diff сохранить", run: () => switchTab("git") },
+    { label: ru ? "Программы (Packages)" : "Packages", group: "Tab", kw: "packages pacman flatpak программы", run: () => switchTab("packages") },
+    { label: ru ? "Памятка & Лог" : "Notes & Log", group: "Tab", kw: "notes log history памятка лог", run: () => switchTab("tracked") },
+    { label: ru ? "Конвертер: Чат ИИ → текст" : "Converter: AI Chat → Text", group: "Conv", kw: "chat ai clean чат", run: () => openSubtab("chat") },
+    { label: ru ? "Конвертер: Markdown → ГОСТ" : "Converter: Markdown → GOST", group: "Conv", kw: "md markdown gost гост", run: () => openSubtab("md") },
+    { label: ru ? "Конвертер: DOCX → PDF" : "Converter: DOCX → PDF", group: "Conv", kw: "docx word office pdf", run: () => openSubtab("office") },
+    { label: ru ? "Конвертер: PDF & Метаданные" : "Converter: PDF & Metadata", group: "Conv", kw: "pdf merge compress extract exif meta метаданные", run: () => openSubtab("pdf") },
+    { label: ru ? "Конвертер: Обои → Zero 246" : "Converter: Wallpaper → Zero 246", group: "Conv", kw: "wallpaper oboi обои zero 246", run: () => openSubtab("wallpaper") },
+    { label: ru ? "↓ Подтянуть dotfiles (git pull)" : "↓ Pull dotfiles (git pull)", group: "Act", kw: "pull sync update подтянуть", run: () => { switchTab("overview"); document.getElementById("btn-pull-dotfiles").click(); } },
+    { label: ru ? "Применить тему Zero 246" : "Apply Zero 246 theme", group: "Act", kw: "theme zero 246 apply тема", run: () => { switchTab("overview"); document.getElementById("btn-apply-theme").click(); } },
+    { label: ru ? "Проверить скрипты (bash -n)" : "Check scripts (bash -n)", group: "Act", kw: "check syntax bash scripts проверка", run: () => { switchTab("overview"); document.getElementById("btn-check-syntax").click(); } },
+    { label: ru ? "Обновить всё" : "Refresh all", group: "Act", kw: "refresh reload обновить", run: () => refreshAll() },
+    { label: ru ? "Переключить язык (RU / EN)" : "Switch language (EN / RU)", group: "Act", kw: "lang ru en язык", run: async () => { applyLanguage(state.lang === "ru" ? "en" : "ru"); await refreshAll(); } },
+    { label: ru ? "Очистить лог истории" : "Clear activity log", group: "Act", kw: "clear log history очистить", run: () => { const b = document.getElementById("btn-clear-history"); if (b) b.click(); } },
+  ];
+}
+
+function renderCmdk() {
+  const q = cmdkInput.value.trim().toLowerCase();
+  cmdkFiltered = getCmdkItems().filter((it) => !q || it.label.toLowerCase().includes(q) || it.kw.includes(q));
+  if (cmdkIdx >= cmdkFiltered.length) cmdkIdx = 0;
+  cmdkList.innerHTML = "";
+  cmdkFiltered.forEach((it, idx) => {
+    const btn = document.createElement("button");
+    btn.className = `cmdk-item${idx === cmdkIdx ? " active" : ""}`;
+    btn.innerHTML = `<span>${esc(it.label)}</span><span class="badge badge-blue">${esc(it.group)}</span>`;
+    btn.addEventListener("mouseenter", () => {
+      cmdkIdx = idx;
+      cmdkList.querySelectorAll(".cmdk-item").forEach((el, i) => el.classList.toggle("active", i === idx));
+    });
+    btn.addEventListener("click", () => { closeCmdk(); it.run(); });
+    cmdkList.appendChild(btn);
+  });
+}
+
+function openCmdk() {
+  if (!cmdkModal) return;
+  cmdkModal.classList.remove("hidden");
+  cmdkInput.value = "";
+  cmdkIdx = 0;
+  renderCmdk();
+  setTimeout(() => cmdkInput.focus(), 10);
+}
+
+function closeCmdk() {
+  if (!cmdkModal) return;
+  cmdkModal.classList.add("hidden");
+}
+
+if (cmdkModal) {
+  document.getElementById("btn-open-cmdk").addEventListener("click", openCmdk);
+  cmdkModal.addEventListener("click", (e) => { if (e.target === cmdkModal) closeCmdk(); });
+  cmdkInput.addEventListener("input", () => { cmdkIdx = 0; renderCmdk(); });
+  cmdkInput.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (cmdkFiltered.length) { cmdkIdx = (cmdkIdx + 1) % cmdkFiltered.length; renderCmdk(); }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (cmdkFiltered.length) { cmdkIdx = (cmdkIdx - 1 + cmdkFiltered.length) % cmdkFiltered.length; renderCmdk(); }
+    } else if (e.key === "Enter" && cmdkFiltered[cmdkIdx]) {
+      e.preventDefault();
+      const chosen = cmdkFiltered[cmdkIdx];
+      closeCmdk();
+      chosen.run();
+    } else if (e.key === "Escape") {
+      closeCmdk();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
+      e.preventDefault();
+      if (cmdkModal.classList.contains("hidden")) openCmdk();
+      else closeCmdk();
+    } else if (e.key === "Escape" && !cmdkModal.classList.contains("hidden")) {
+      closeCmdk();
+    }
+  });
 }
 
 applyLanguage(state.lang);

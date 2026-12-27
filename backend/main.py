@@ -993,5 +993,30 @@ async def api_convert_pdf_download(
         headers={"Content-Disposition": content_disposition(out_name), "X-Dotpilot-Warnings": warn_hdr},
     )
 
+PREVIEW_IMG_MIME = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+    ".svg": "image/svg+xml",
+}
+
+@app.get("/api/git/raw")
+def api_git_raw(path: str = Query(...)):
+    target = resolve_repo_file(path)
+    ext = target.suffix.lower()
+    if ext not in PREVIEW_IMG_MIME:
+        raise HTTPException(status_code=400, detail="Unsupported preview format")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    if target.stat().st_size > 15 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image too large for preview")
+    headers = {}
+    if ext == ".svg":
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    return Response(content=target.read_bytes(), media_type=PREVIEW_IMG_MIME[ext], headers=headers)
+
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")

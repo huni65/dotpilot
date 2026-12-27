@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DotPilot — Dotfiles Manager</title>
-  <link rel="stylesheet" href="/static/styles.css?v=9">
+  <link rel="stylesheet" href="/static/styles.css?v=10">
 </head>
 <body>
   <div class="app-shell">
@@ -66,6 +66,7 @@
       <header class="topbar">
         <div id="page-title" class="page-title">Главная</div>
         <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm cmdk-trigger mono" id="btn-open-cmdk" type="button">Ctrl+K</button>
           <div class="lang-switch" id="lang-switch">
             <button class="lang-btn" data-lang="ru">RU</button>
             <button class="lang-btn" data-lang="en">EN</button>
@@ -405,6 +406,13 @@
                 <button class="btn btn-ghost" id="btn-pdf-clear" disabled data-i18n="btnReset">Очистить список</button>
               </div>
               <div class="warn-box hidden mt-12" id="pdf-warnings"></div>
+              <div class="pdf-preview-wrap hidden mt-12" id="pdf-preview-wrap">
+                <div class="pdf-preview-head">
+                  <span class="mono small muted" id="pdf-preview-name"></span>
+                  <button class="btn btn-ghost btn-xs" id="btn-pdf-preview-close" type="button">×</button>
+                </div>
+                <iframe class="pdf-preview-frame" id="pdf-preview-frame" title="PDF preview"></iframe>
+              </div>
             </div>
 
             <div class="card">
@@ -639,7 +647,15 @@
     </div>
   </div>
 
+  <div class="modal-backdrop hidden" id="modal-cmdk">
+    <div class="modal card cmdk-modal">
+      <input type="text" id="cmdk-input" class="input cmdk-input mono" placeholder="Type a command or jump to...">
+      <div class="cmdk-list" id="cmdk-list"></div>
+      <div class="cmdk-foot muted small mono">↑↓ move · Enter run · Esc close</div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>
