@@ -57,3 +57,37 @@ cd ~/Projects/dotpilot
 ```bash
 git -C ~/Projects/dotpilot pull
 ```
+
+## Архитектура и тесты
+
+```text
+dotpilot/
+├── backend/
+│   ├── main.py              # Точка входа FastAPI (~26 строк)
+│   ├── core.py              # Пути, SQLite, run_cmd, сканер секретов
+│   ├── converters.py        # Логика конвертеров и перекраски обоев
+│   └── routers/
+│       ├── system.py        # overview, repo settings, syntax check, theme apply
+│       ├── git.py           # status, diff, raw, secrets, push, pull, remote-status
+│       ├── converters.py    # chat, md, office, pdf, wallpaper endpoints
+│       ├── packages.py      # list, add, remove
+│       └── tracking.py      # tracked configs & history
+├── frontend/
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── tests/
+│   ├── test_converters.py   # Чаты, диапазоны страниц, PDF, метаданные, обои
+│   ├── test_palette.py      # Контраст WCAG 2.1 для Zero 246
+│   └── test_api.py          # TestClient: 28 роутов, защита от ../, секреты, CRUD
+├── requirements.txt
+├── requirements-dev.txt     # pytest, httpx
+└── start.sh
+```
+
+Запуск автотестов (используют временные папки и не трогают рабочую базу):
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest -v
+```
