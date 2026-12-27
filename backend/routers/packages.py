@@ -84,29 +84,29 @@ def api_packages():
 def api_packages_add(req: PackageRequest):
     pkg = req.package.strip()
     if not pkg or not re.match(r"^[A-Za-z0-9@._+-]+$", pkg):
-        raise HTTPException(status_code=400, detail="Некорректное имя пакета")
+        raise HTTPException(status_code=400, detail="Invalid package name")
     if req.target not in TARGETS:
-        raise HTTPException(status_code=400, detail="Неизвестный целевой файл")
+        raise HTTPException(status_code=400, detail="Unknown target file")
 
     file_path = core.resolve_repo_file(TARGETS[req.target])
     existing = read_pkg_file(file_path)
     existing.add(pkg)
     file_path.parent.mkdir(parents=True, exist_ok=True)
     file_path.write_text("\n".join(sorted(existing)) + "\n", encoding="utf-8")
-    core.log_action("PKG_ADD", f"Пакет '{pkg}' добавлен в {TARGETS[req.target]}")
+    core.log_action("PKG_ADD", f"Added '{pkg}' to {TARGETS[req.target]}")
     return {"ok": True, "file": TARGETS[req.target]}
 
 @router.post("/remove")
 def api_packages_remove(req: PackageRequest):
     pkg = req.package.strip()
     if req.target not in TARGETS:
-        raise HTTPException(status_code=400, detail="Неизвестный целевой файл")
+        raise HTTPException(status_code=400, detail="Unknown target file")
 
     file_path = core.resolve_repo_file(TARGETS[req.target])
     existing = read_pkg_file(file_path)
     if pkg not in existing:
-        raise HTTPException(status_code=404, detail="Пакет не найден в файле")
+        raise HTTPException(status_code=404, detail="Package not found in list")
     existing.discard(pkg)
     file_path.write_text(("\n".join(sorted(existing)) + "\n") if existing else "", encoding="utf-8")
-    core.log_action("PKG_DEL", f"Пакет '{pkg}' удалён из {TARGETS[req.target]}")
+    core.log_action("PKG_DEL", f"Removed '{pkg}' from {TARGETS[req.target]}")
     return {"ok": True, "file": TARGETS[req.target]}

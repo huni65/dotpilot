@@ -52,7 +52,7 @@ def api_overview():
         stow_status.append({"module": mod, "path": checked_path, "state": state})
 
     scheme = core.run_cmd(["kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"])
-    kde_scheme = scheme["out"].strip() if scheme["code"] == 0 and scheme["out"].strip() else "Не определена"
+    kde_scheme = scheme["out"].strip() if scheme["code"] == 0 and scheme["out"].strip() else "Unknown"
 
     tools = {
         "helium_update": (home / ".local" / "bin" / "helium-update").exists(),
@@ -95,14 +95,14 @@ def api_overview():
 def api_set_repo(req: RepoSettingRequest):
     p = Path(req.repo_path).expanduser()
     if not (p / ".git").is_dir():
-        raise HTTPException(status_code=400, detail="В указанной папке нет .git репозитория")
+        raise HTTPException(status_code=400, detail="Specified directory is not a git repository")
     conn = core.get_db()
     try:
         conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ("repo_path", str(p)))
         conn.commit()
     finally:
         conn.close()
-    core.log_action("SETTINGS", f"Изменён путь репозитория: {p}")
+    core.log_action("SETTINGS", f"Repository path updated: {p}")
     return {"ok": True, "repo_path": str(p)}
 
 @router.post("/api/scripts/check-syntax")
@@ -118,22 +118,22 @@ def api_check_syntax():
     ]
     existing = [s for s in scripts if (repo / s).is_file()]
     if not existing:
-        return {"ok": False, "output": "Скрипты не найдены"}
+        return {"ok": False, "output": "No scripts found"}
     res = core.run_cmd(["bash", "-n", *existing], cwd=repo)
     ok = res["code"] == 0
-    core.log_action("SYNTAX_CHECK", f"Проверка {len(existing)} скриптов: {'OK' if ok else res['err']}", "ok" if ok else "error")
-    return {"ok": ok, "scripts": existing, "output": res["err"] if not ok else "Все скрипты прошли проверку bash -n без ошибок!"}
+    core.log_action("SYNTAX_CHECK", f"Checked {len(existing)} script(s): {'OK' if ok else res['err']}", "ok" if ok else "error")
+    return {"ok": ok, "scripts": existing, "output": res["err"] if not ok else "All scripts passed bash -n without errors."}
 
 @router.post("/api/theme/apply")
 def api_apply_theme():
     repo = core.get_repo_dir()
     script = repo / "extras" / "zero-246" / "apply-zero-246.sh"
     if not script.is_file():
-        raise HTTPException(status_code=404, detail=f"Скрипт не найден: {script}")
+        raise HTTPException(status_code=404, detail=f"Script not found: {script}")
 
     res = core.run_cmd(["bash", str(script)], cwd=script.parent, timeout=45)
     if res["code"] != 0:
-        err_msg = (res["err"] or res["out"] or "Ошибка запуска apply-zero-246.sh").strip()
+        err_msg = (res["err"] or res["out"] or "Failed to run apply-zero-246.sh").strip()
         core.log_action("THEME_APPLY", err_msg, "error")
         raise HTTPException(status_code=500, detail=err_msg)
 
@@ -148,8 +148,8 @@ def api_apply_theme():
     if core.run_cmd(["systemctl", "--user", "is-active", "--quiet", "plasma-plasmashell.service"])["code"] == 0:
         restarted_shell = core.run_cmd(["systemctl", "--user", "restart", "plasma-plasmashell.service"], timeout=20)["code"] == 0
 
-    msg = (res["out"] or "Zero 246 применён.").strip()
+    msg = (res["out"] or "Zero 246 applied.").strip()
     if restarted_shell:
-        msg += "\nПанель Plasma перезапущена (иконка Arch обновлена)."
-    core.log_action("THEME_APPLY", "Применена тема Zero 246" + (" + перезапуск панели" if restarted_shell else ""), "ok")
+        msg += "\nPlasma panel restarted (Arch icon refreshed)."
+    core.log_action("THEME_APPLY", "Applied Zero 246 theme" + (" + panel restart" if restarted_shell else ""), "ok")
     return {"ok": True, "restarted_shell": restarted_shell, "output": msg}

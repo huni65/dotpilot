@@ -43,7 +43,7 @@ def api_add_tracked(req: TrackedCreate):
         conn.commit()
     finally:
         conn.close()
-    core.log_action("TRACK_ADD", f"Добавлен конфиг '{req.name}' в БД")
+    core.log_action("TRACK_ADD", f"Added config '{req.name}' to DB")
     return {"ok": True}
 
 @router.delete("/api/tracked/{item_id}")
@@ -54,7 +54,7 @@ def api_delete_tracked(item_id: int):
         conn.commit()
     finally:
         conn.close()
-    core.log_action("TRACK_DEL", f"Удалена запись #{item_id} из отслеживаемых")
+    core.log_action("TRACK_DEL", f"Deleted tracked item #{item_id}")
     return {"ok": True}
 
 @router.get("/api/history")

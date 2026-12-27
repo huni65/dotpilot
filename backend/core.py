@@ -36,14 +36,14 @@ STOW_TARGETS = [
 ]
 
 SEED_TRACKED = [
-    ("Zsh + Powerlevel10k", "~/.zshrc", "common/zsh/.zshrc", "Shell", "Основной конфиг оболочки и алиасы"),
-    ("Kitty Terminal", "~/.config/kitty/kitty.conf", "common/kitty/.config/kitty/kitty.conf", "Terminal", "Базовый конфиг терминала + theme.conf"),
-    ("Zero 246 Palette", "~/.config/kitty/theme.conf", "extras/zero-246/kitty-theme.conf", "Theme", "Палитра #000000 + #299ff4"),
-    ("Fastfetch", "~/.config/fastfetch/config.jsonc", "common/fastfetch/.config/fastfetch/config.jsonc", "Terminal", "Компактный вывод инфы о системе"),
-    ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "Отключены RFP и QUIC, BetterFox твики"),
-    ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland и отключение QUIC"),
-    ("zapret2 Strategy", "/opt/zapret2/config", "extras/zapret2/strategy.conf", "System", "Личная стратегия обхода DPI"),
-    ("Installer Script", "~/.local/share/dotfiles/install.sh", "install.sh", "System", "Главный установщик для ПК и ноута"),
+    ("Zsh + Powerlevel10k", "~/.zshrc", "common/zsh/.zshrc", "Shell", "Main shell config and aliases"),
+    ("Kitty Terminal", "~/.config/kitty/kitty.conf", "common/kitty/.config/kitty/kitty.conf", "Terminal", "Base terminal config + theme.conf"),
+    ("Zero 246 Palette", "~/.config/kitty/theme.conf", "extras/zero-246/kitty-theme.conf", "Theme", "Palette #000000 + #299ff4"),
+    ("Fastfetch", "~/.config/fastfetch/config.jsonc", "common/fastfetch/.config/fastfetch/config.jsonc", "Terminal", "Compact system info config"),
+    ("LibreWolf Overrides", "~/.config/librewolf/librewolf/librewolf.overrides.cfg", "common/librewolf/librewolf.overrides.cfg", "Browser", "RFP & QUIC disabled, BetterFox tweaks"),
+    ("Helium Flags", "~/.config/helium-flags.conf", "common/helium/.config/helium-flags.conf", "Browser", "Wayland and QUIC disabled"),
+    ("zapret2 Strategy", "/opt/zapret2/config", "extras/zapret2/strategy.conf", "System", "Personal DPI bypass strategy"),
+    ("Installer Script", "~/.local/share/dotfiles/install.sh", "install.sh", "System", "Main installer for desktop and laptop"),
 ]
 
 def get_db() -> sqlite3.Connection:
@@ -90,7 +90,7 @@ def init_db() -> None:
                 )
             conn.execute(
                 "INSERT INTO history (action, details, status, created_at) VALUES (?, ?, ?, ?)",
-                ("INIT", "Инициализирована база данных DotPilot", "ok", now),
+                ("INIT", "DotPilot database initialized", "ok", now),
             )
         conn.commit()
     finally:
@@ -119,7 +119,7 @@ def resolve_repo_file(rel_path: str) -> Path:
     base = get_repo_dir().resolve()
     target = (base / rel_path).resolve()
     if target != base and base not in target.parents:
-        raise HTTPException(status_code=400, detail="Недопустимый путь к файлу")
+        raise HTTPException(status_code=400, detail="Invalid file path")
     return target
 
 def content_disposition(filename: str) -> str:
@@ -143,9 +143,9 @@ def run_cmd(cmd: List[str], cwd: Optional[Path] = None, timeout: int = 25) -> di
         )
         return {"code": res.returncode, "out": res.stdout, "err": res.stderr}
     except FileNotFoundError:
-        return {"code": 127, "out": "", "err": f"Команда не найдена: {cmd[0]}"}
+        return {"code": 127, "out": "", "err": f"Command not found: {cmd[0]}"}
     except subprocess.TimeoutExpired:
-        return {"code": 124, "out": "", "err": "Превышено время ожидания команды"}
+        return {"code": 124, "out": "", "err": "Command timed out"}
 
 def parse_git_status(repo: Path) -> List[dict]:
     res = run_cmd(["git", "status", "--porcelain=v1", "-z", "-uall"], cwd=repo)

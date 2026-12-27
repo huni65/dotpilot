@@ -1,5 +1,7 @@
 # DotPilot
 
+![Tests](https://github.com/huni65/dotpilot/actions/workflows/tests.yml/badge.svg)
+
 Локальная веб-панель (FastAPI + чистый HTML/CSS/JS + SQLite) для управления **dotfiles** на Arch Linux, конвертации документов и чатов ИИ, PDF-инструментов и перекраски обоев в палитру **Zero 246** (`#000000` + `#299ff4` / `#0079c3`, **RU / EN**).
 
 ![Zero 246 Palette](assets/palette.svg)
@@ -71,11 +73,12 @@ dotpilot/
 │       ├── git.py           # status, diff, raw, secrets, push, pull, remote-status
 │       ├── converters.py    # chat, md, office, pdf, wallpaper endpoints
 │       ├── packages.py      # list, add, remove
-│       └── tracking.py      # tracked configs & history
+│       ├── tracking.py      # tracked configs & history
+│       └── files.py         # explorer & FileManager1 open
 ├── frontend/
 │   ├── index.html
 │   ├── styles.css
-│   └── app.js
+│   └── js/                  # Нативные ES-модули (без npm/сборщиков)
 ├── tests/
 │   ├── test_converters.py   # Чаты, диапазоны страниц, PDF, метаданные, обои
 │   ├── test_palette.py      # Контраст WCAG 2.1 для Zero 246

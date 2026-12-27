@@ -29,7 +29,7 @@ class SecretCheckRequest(BaseModel):
 def api_git_status():
     repo = core.get_repo_dir()
     if not (repo / ".git").is_dir():
-        raise HTTPException(status_code=404, detail="Git репозиторий не найден")
+        raise HTTPException(status_code=404, detail="Git repository not found")
     return {"files": core.parse_git_status(repo)}
 
 @router.get("/diff")
@@ -39,12 +39,12 @@ def api_git_diff(path: str = Query(...)):
 
     if target.is_file() and target.stat().st_size > 400_000:
         size_mb = target.stat().st_size / (1024 * 1024)
-        return {"path": path, "binary": True, "diff": f"[Крупный или бинарный файл: {size_mb:.2f} МБ — предпросмотр текста пропущен]"}
+        return {"path": path, "binary": True, "diff": f"[Large or binary file: {size_mb:.2f} MB — text preview skipped]"}
 
     if target.is_file():
         with open(target, "rb") as f:
             if b"\x00" in f.read(1024):
-                return {"path": path, "binary": True, "diff": "[Бинарный файл — текстовый diff недоступен]"}
+                return {"path": path, "binary": True, "diff": "[Binary file — text diff unavailable]"}
 
     staged = core.run_cmd(["git", "diff", "--cached", "--", path], cwd=repo)["out"]
     unstaged = core.run_cmd(["git", "diff", "--", path], cwd=repo)["out"]
@@ -53,9 +53,9 @@ def api_git_diff(path: str = Query(...)):
     if not combined and target.is_file():
         text = target.read_text(encoding="utf-8", errors="replace")
         lines = text.splitlines()[:250]
-        combined = "+++ Новый/текущий файл (" + path + ")\n" + "\n".join(f"+{ln}" for ln in lines)
+        combined = "+++ New/current file (" + path + ")\n" + "\n".join(f"+{ln}" for ln in lines)
     elif not combined and not target.exists():
-        combined = f"--- Файл удалён с диска: {path}"
+        combined = f"--- File deleted from disk: {path}"
 
     return {"path": path, "binary": False, "diff": combined}
 
@@ -82,10 +82,10 @@ def api_check_secrets(req: SecretCheckRequest):
 def api_git_push(req: PushRequest):
     repo = core.get_repo_dir()
     if not req.files:
-        raise HTTPException(status_code=400, detail="Выбери хотя бы один файл")
+        raise HTTPException(status_code=400, detail="Select at least one file")
     msg = req.message.strip()
     if not msg:
-        raise HTTPException(status_code=400, detail="Введи сообщение коммита")
+        raise HTTPException(status_code=400, detail="Enter a commit message")
 
     for rel in req.files:
         core.resolve_repo_file(rel)
@@ -93,10 +93,10 @@ def api_git_push(req: PushRequest):
     add_res = core.run_cmd(["git", "add", "-A", "--", *req.files], cwd=repo)
     if add_res["code"] != 0:
         core.log_action("GIT_ADD", add_res["err"], "error")
-        raise HTTPException(status_code=500, detail=add_res["err"] or "Ошибка git add")
+        raise HTTPException(status_code=500, detail=add_res["err"] or "git add failed")
 
     if core.run_cmd(["git", "diff", "--cached", "--quiet"], cwd=repo)["code"] == 0:
-        raise HTTPException(status_code=400, detail="В выбранных файлах нет новых изменений для коммита")
+        raise HTTPException(status_code=400, detail="No staged changes in selected files")
 
     commit_res = core.run_cmd(["git", "commit", "-m", msg], cwd=repo)
     if commit_res["code"] != 0:
@@ -107,21 +107,21 @@ def api_git_push(req: PushRequest):
     output_log = "\n".join(p for p in (commit_res["out"].strip(), push_res["out"].strip(), push_res["err"].strip()) if p)
 
     if push_res["code"] != 0:
-        core.log_action("GIT_PUSH", f"{msg} — ОШИБКА: {push_res['err']}", "error")
-        raise HTTPException(status_code=500, detail=output_log or "Ошибка git push")
+        core.log_action("GIT_PUSH", f"{msg} — ERROR: {push_res['err']}", "error")
+        raise HTTPException(status_code=500, detail=output_log or "git push failed")
 
-    core.log_action("GIT_PUSH", f"Коммит '{msg}' ({len(req.files)} файл.)", "ok")
+    core.log_action("GIT_PUSH", f"Commit '{msg}' ({len(req.files)} file(s))", "ok")
     return {"ok": True, "log": output_log}
 
 @router.post("/pull")
 def api_git_pull():
     repo = core.get_repo_dir()
     if not (repo / ".git").is_dir():
-        raise HTTPException(status_code=404, detail="Git репозиторий не найден")
+        raise HTTPException(status_code=404, detail="Git repository not found")
     res = core.run_cmd(["git", "pull", "--ff-only"], cwd=repo, timeout=45)
-    output_log = "\n".join(p for p in (res["out"].strip(), res["err"].strip()) if p) or "Готово."
+    output_log = "\n".join(p for p in (res["out"].strip(), res["err"].strip()) if p) or "Done."
     if res["code"] != 0:
-        core.log_action("GIT_PULL", f"ОШИБКА: {output_log}", "error")
+        core.log_action("GIT_PULL", f"ERROR: {output_log}", "error")
         raise HTTPException(status_code=409, detail=output_log)
     core.log_action("GIT_PULL", output_log.splitlines()[0][:140], "ok")
     return {"ok": True, "output": output_log}

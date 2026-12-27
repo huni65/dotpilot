@@ -36,6 +36,10 @@ EXPECTED_ROUTES = {
     ("DELETE", "/api/tracked/{item_id}"),
     ("GET", "/api/history"),
     ("DELETE", "/api/history"),
+    ("GET", "/api/files/list"),
+    ("GET", "/api/files/read"),
+    ("POST", "/api/files/open"),
+    ("POST", "/api/files/open-tracked/{item_id}"),
 }
 
 @pytest.fixture
@@ -53,7 +57,7 @@ def isolated_client(tmp_path, monkeypatch):
     core.init_db()
     return TestClient(app), repo
 
-def test_all_28_routes_registered():
+def test_all_32_routes_registered():
     actual = set()
     for ctx in iter_route_contexts(app.routes):
         r = getattr(ctx, "original_route", None) or getattr(ctx, "route", None)
@@ -113,3 +117,39 @@ def test_chat_preview_endpoint(isolated_client):
     r = client.post("/api/convert/chat/preview", files={"file": ("chat.json", payload, "application/json")})
     assert r.status_code == 200
     assert r.json()["detected_format"] == "aistudio"
+
+
+def test_files_list_read_and_traversal(isolated_client):
+    client, _ = isolated_client
+    r = client.get("/api/files/list")
+    assert r.status_code == 200
+    names = [e["name"] for e in r.json()["entries"]]
+    assert ".git" not in names and "assets" in names and "leak.txt" in names
+
+    rd = client.get("/api/files/read?path=leak.txt")
+    assert rd.status_code == 200 and "api_key" in rd.json()["content"]
+
+    assert client.get("/api/files/list?path=../../etc").status_code == 400
+    assert client.get("/api/files/read?path=../../etc/passwd").status_code == 400
+    assert client.post("/api/files/open", json={"path": "../../etc/passwd", "mode": "reveal"}).status_code == 400
+
+def test_files_open_uses_filemanager1(isolated_client, monkeypatch):
+    import subprocess
+    from backend.routers import files as files_mod
+    called = []
+    monkeypatch.setattr(files_mod.shutil, "which", lambda name: "/usr/bin/dbus-send" if name == "dbus-send" else None)
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: called.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    client, _ = isolated_client
+    r = client.post("/api/files/open", json={"path": "assets/palette.svg", "mode": "reveal"})
+    assert r.status_code == 200
+    assert r.json()["method"] == "FileManager1.ShowItems"
+    assert any("org.freedesktop.FileManager1.ShowItems" in x for x in called[0])
+
+
+def test_static_es_modules_served(isolated_client):
+    client, _ = isolated_client
+    html = client.get("/")
+    assert html.status_code == 200 and "/static/js/main.js" in html.text
+    for mod in ("main", "state", "i18n", "ui", "overview", "git", "files", "converters", "packages", "tracking", "cmdk"):
+        r = client.get(f"/static/js/{mod}.js")
+        assert r.status_code == 200, f"{mod}.js missing"

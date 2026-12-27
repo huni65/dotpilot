@@ -378,7 +378,7 @@ def _prepare_markdown(src_md: Path, tmp_md_dir: Path, search_roots: List[Path], 
         base_match = name_index.get(Path(img_rel).name.lower())
         if base_match:
             return f"![{alt}](<{base_match.as_posix()}>{title_part})"
-        warnings.append(f"{src_md.name}: не найдена картинка '{img_rel}'")
+        warnings.append(f"{src_md.name}: image not found '{img_rel}'")
         return m.group(0)
 
     text = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _fix_img, text)
@@ -744,13 +744,13 @@ def build_gost_outputs(
     max_img_cm: float = 15.5,
 ) -> Tuple[List[Tuple[str, bytes]], List[str]]:
     if not shutil.which("pandoc"):
-        raise RuntimeError("pandoc не найден. Установи: sudo pacman -S --needed pandoc")
+        raise RuntimeError("pandoc not found. Install: sudo pacman -S --needed pandoc")
     if importlib.util.find_spec("docx") is None:
-        raise RuntimeError("python-docx не установлен. Перезапусти start.sh или выполни .venv/bin/pip install -r requirements.txt")
+        raise RuntimeError("python-docx is not installed. Restart start.sh or run pip install -r requirements.txt")
 
     soffice = shutil.which("libreoffice") or shutil.which("soffice")
     if output_mode in ("pdf", "both") and not soffice:
-        raise RuntimeError("LibreOffice не найден (нужен для PDF). Установи: sudo pacman -S --needed libreoffice-fresh")
+        raise RuntimeError("LibreOffice not found (required for PDF). Install: sudo pacman -S --needed libreoffice-fresh")
 
     with tempfile.TemporaryDirectory(prefix="dotpilot_gost_") as td:
         root = Path(td)
@@ -769,7 +769,7 @@ def build_gost_outputs(
             key=lambda p: _natural_key(p.name),
         )
         if not md_files:
-            raise RuntimeError("Не найдено ни одного .md файла (для готовых .docx используй вкладку DOCX → PDF)")
+            raise RuntimeError("No .md files found (use the DOCX -> PDF tab for finished .docx files)")
 
         all_warnings: List[str] = []
         docx_paths: List[Path] = []
@@ -806,7 +806,7 @@ def build_gost_outputs(
                 timeout=60,
             )
             if res.returncode != 0:
-                raise RuntimeError(f"Ошибка pandoc для {md.name}: {res.stderr.strip()}")
+                raise RuntimeError(f"pandoc failed for {md.name}: {res.stderr.strip()}")
 
             _format_gost_docx(
                 out_docx,
@@ -825,20 +825,20 @@ def build_gost_outputs(
         if output_mode in ("pdf", "both") and soffice and docx_paths:
             res = _run_libreoffice_pdf(soffice, lo_profile, docx_paths, pdf_dir, timeout=120)
             if res.returncode != 0:
-                raise RuntimeError(f"Ошибка LibreOffice PDF: {res.stderr.strip() or res.stdout.strip()}")
+                raise RuntimeError(f"LibreOffice PDF failed: {res.stderr.strip() or res.stdout.strip()}")
             for dp in docx_paths:
                 pdf_p = pdf_dir / f"{dp.stem}.pdf"
                 if pdf_p.is_file() and pdf_p.stat().st_size > 0:
                     results.append((pdf_p.name, pdf_p.read_bytes()))
                 else:
-                    all_warnings.append(f"Не удалось собрать PDF: {dp.name}")
+                    all_warnings.append(f"Failed to build PDF: {dp.name}")
 
         return results, all_warnings
 
 def convert_office_to_pdf(files: List[Tuple[str, bytes]]) -> Tuple[List[Tuple[str, bytes]], List[str]]:
     soffice = shutil.which("libreoffice") or shutil.which("soffice")
     if not soffice:
-        raise RuntimeError("LibreOffice не найден. Установи: sudo pacman -S --needed libreoffice-fresh")
+        raise RuntimeError("LibreOffice not found. Install: sudo pacman -S --needed libreoffice-fresh")
 
     with tempfile.TemporaryDirectory(prefix="dotpilot_office_") as td:
         root = Path(td)
@@ -856,7 +856,7 @@ def convert_office_to_pdf(files: List[Tuple[str, bytes]]) -> Tuple[List[Tuple[st
             key=lambda p: _natural_key(p.name),
         )
         if not src_docs:
-            raise RuntimeError("Не найдено ни одного документа (.docx, .doc, .odt, .rtf, .pptx, .xlsx или .zip)")
+            raise RuntimeError("No supported Office documents found (.docx, .doc, .odt, .rtf, .pptx, .xlsx, or .zip)")
 
         staged = []
         used_stems: Dict[str, int] = {}
@@ -877,11 +877,11 @@ def convert_office_to_pdf(files: List[Tuple[str, bytes]]) -> Tuple[List[Tuple[st
             if pdf_p.is_file() and pdf_p.stat().st_size > 0:
                 results.append((f"{out_stem}.pdf", pdf_p.read_bytes()))
             else:
-                warnings.append(f"Не удалось сконвертировать: {orig_name}")
+                warnings.append(f"Failed to convert: {orig_name}")
 
         if not results:
-            detail = res.stderr.strip() or res.stdout.strip() or "неизвестная ошибка LibreOffice"
-            raise RuntimeError(f"Ошибка LibreOffice PDF: {detail}")
+            detail = res.stderr.strip() or res.stdout.strip() or "unknown LibreOffice error"
+            raise RuntimeError(f"LibreOffice PDF failed: {detail}")
 
         return results, warnings
 
@@ -890,7 +890,7 @@ def load_zero246_palette(repo_dir: Path) -> dict:
         p = repo_dir / rel
         if p.is_file():
             return json.loads(p.read_text(encoding="utf-8"))
-    raise RuntimeError("palette.json не найден в папке dotfiles (extras/zero-246/palette.json)")
+    raise RuntimeError("palette.json not found in dotfiles (extras/zero-246/palette.json)")
 
 def _hex_to_srgb_arr(hex_list):
     import numpy as np
@@ -941,7 +941,7 @@ def recolor_wallpaper(
         import numpy as np
         from PIL import Image, ImageOps
     except ImportError:
-        raise RuntimeError("Не установлены pillow / numpy. Перезапусти start.sh или выполни .venv/bin/pip install -r requirements.txt")
+        raise RuntimeError("pillow / numpy not installed. Restart start.sh or run pip install -r requirements.txt")
 
     if mode not in ("smooth", "duotone", "tint"):
         mode = "smooth"
@@ -955,7 +955,7 @@ def recolor_wallpaper(
         img = Image.open(io.BytesIO(raw_bytes))
         img = ImageOps.exif_transpose(img)
     except Exception:
-        raise RuntimeError("Не удалось открыть изображение (поддерживаются PNG, JPG, WebP, BMP)")
+        raise RuntimeError("Failed to open image (supported: PNG, JPG, WebP, BMP)")
 
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
         rgba = img.convert("RGBA")
@@ -1042,7 +1042,7 @@ IMG_META_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 def _parse_page_ranges(spec: str, total_pages: int) -> List[int]:
     s = (spec or "").strip().replace(";", ",").replace(" ", "")
     if not s:
-        raise RuntimeError("Укажи страницы (например: 1-3, 5, 7-9)")
+        raise RuntimeError("Specify pages (e.g. 1-3, 5, 7-9)")
     idxs: List[int] = []
     for part in s.split(","):
         if not part:
@@ -1050,22 +1050,22 @@ def _parse_page_ranges(spec: str, total_pages: int) -> List[int]:
         if "-" in part:
             a_str, b_str = part.split("-", 1)
             if (a_str and not a_str.isdigit()) or (b_str and not b_str.isdigit()):
-                raise RuntimeError(f"Неверный диапазон страниц: {part}")
+                raise RuntimeError(f"Invalid page range: {part}")
             a = max(1, int(a_str) if a_str else 1)
             b = min(total_pages, int(b_str) if b_str else total_pages)
             if a > b:
-                raise RuntimeError(f"Неверный диапазон {part} (всего страниц: {total_pages})")
+                raise RuntimeError(f"Invalid range {part} (total pages: {total_pages})")
             idxs.extend(range(a - 1, b))
         elif part.isdigit():
             p = int(part)
             if 1 <= p <= total_pages:
                 idxs.append(p - 1)
             else:
-                raise RuntimeError(f"Страница {p} вне диапазона (всего страниц: {total_pages})")
+                raise RuntimeError(f"Page {p} out of range (total pages: {total_pages})")
         else:
-            raise RuntimeError(f"Неверный номер страницы: {part}")
+            raise RuntimeError(f"Invalid page number: {part}")
     if not idxs:
-        raise RuntimeError(f"Не выбрано ни одной страницы (всего: {total_pages})")
+        raise RuntimeError(f"No pages selected (total: {total_pages})")
     return idxs
 
 def _strip_image_metadata(src: Path, dst: Path) -> None:
@@ -1126,8 +1126,8 @@ def _pdf_to_docx_one(pdf_path: Path, out_docx: Path, soffice: Optional[str], lo_
         fb = lo_out / f"{pdf_path.stem}.docx"
         if res.returncode == 0 and fb.is_file() and fb.stat().st_size > 0:
             shutil.move(str(fb), str(out_docx))
-            return f"{pdf_path.name}: использован запасной режим LibreOffice"
-    raise RuntimeError(f"Не удалось конвертировать {pdf_path.name}: {err_msg or 'ошибка конвертера'}")
+            return f"{pdf_path.name}: used LibreOffice fallback"
+    raise RuntimeError(f"Failed to convert {pdf_path.name}: {err_msg or 'converter error'}")
 
 def convert_pdf_tools(
     files: List[Tuple[str, bytes]],
@@ -1136,12 +1136,12 @@ def convert_pdf_tools(
     quality: str = "medium",
 ) -> Tuple[List[Tuple[str, bytes]], List[str]]:
     if action not in ("to_docx", "merge", "compress", "extract", "strip_meta"):
-        raise RuntimeError("Неизвестная операция PDF")
+        raise RuntimeError("Unknown PDF action")
 
     if action in ("merge", "compress", "extract", "strip_meta") and importlib.util.find_spec("pymupdf") is None:
-        raise RuntimeError("PyMuPDF не установлен. Перезапусти start.sh")
+        raise RuntimeError("PyMuPDF is not installed. Restart start.sh")
     if action == "to_docx" and importlib.util.find_spec("pdf2docx") is None:
-        raise RuntimeError("pdf2docx не установлен. Перезапусти start.sh")
+        raise RuntimeError("pdf2docx is not installed. Restart start.sh")
 
     import pymupdf
     soffice = shutil.which("libreoffice") or shutil.which("soffice")
@@ -1179,10 +1179,10 @@ def convert_pdf_tools(
 
         if action == "strip_meta":
             if not pdf_inputs and not img_inputs:
-                raise RuntimeError("Не найдено ни одного PDF или изображения (PNG/JPG/WebP/BMP)")
+                raise RuntimeError("No PDF or image files found (PNG/JPG/WebP/BMP)")
         else:
             if not pdf_inputs:
-                raise RuntimeError("Не найдено ни одного PDF-файла")
+                raise RuntimeError("No PDF files found")
 
         results: List[Tuple[str, bytes]] = []
         warnings: List[str] = []
@@ -1196,7 +1196,7 @@ def convert_pdf_tools(
 
         if action == "merge":
             if len(pdf_inputs) < 2:
-                raise RuntimeError("Для склейки нужно минимум 2 PDF-файла")
+                raise RuntimeError("At least 2 PDF files are required to merge")
             out_p = out_dir / "merged.pdf"
             merged = pymupdf.open()
             try:
@@ -1224,7 +1224,7 @@ def convert_pdf_tools(
                 except Exception as e:
                     warnings.append(str(e))
             if not results:
-                raise RuntimeError("; ".join(warnings) or "Ошибка конвертации PDF → DOCX")
+                raise RuntimeError("; ".join(warnings) or "PDF -> DOCX conversion failed")
             return results, warnings
 
         if action == "compress":

@@ -3,7 +3,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import core
-from backend.routers import converters, git, packages, system, tracking
+from backend.routers import converters, files, git, packages, system, tracking
 
 core.init_db()
 
@@ -14,6 +14,7 @@ app.include_router(git.router)
 app.include_router(converters.router)
 app.include_router(packages.router)
 app.include_router(tracking.router)
+app.include_router(files.router)
 
 @app.get("/")
 def serve_index():

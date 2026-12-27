@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DotPilot — Dotfiles Manager</title>
-  <link rel="stylesheet" href="/static/styles.css?v=10">
+  <link rel="stylesheet" href="/static/styles.css?v=11">
 </head>
 <body>
   <div class="app-shell">
@@ -28,6 +28,10 @@
           <span class="nav-dot"></span>
           <span data-i18n="navGit">Сохранить в Git</span>
           <span class="badge badge-blue" id="sb-changes-badge">0</span>
+        </button>
+        <button class="nav-btn" data-tab="files">
+          <span class="nav-dot"></span>
+          <span data-i18n="navFiles">Файлы</span>
         </button>
         <button class="nav-btn" data-tab="convert">
           <span class="nav-dot"></span>
@@ -57,6 +61,7 @@
         </div>
         <div class="footer-actions">
           <button class="btn btn-ghost btn-sm" id="btn-edit-repo" data-i18n="btnEditRepo">Папка репы</button>
+          <button class="btn btn-ghost btn-sm" id="btn-open-repo-fm" data-i18n="btnOpenFolder">Открыть</button>
           <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" data-i18n="btnApiDocs">API ↗</a>
         </div>
       </div>
@@ -195,6 +200,35 @@
             </div>
             <div class="diff-viewer mono" id="diff-content">
               <div class="empty-state" data-i18n="diffEmptyPrompt">Нажми на любой файл слева: зелёным будет показано, что добавилось, красным — что удалилось.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-view" id="tab-files">
+        <div class="git-layout">
+          <div class="card git-files-panel">
+            <div class="card-header">
+              <h2 class="mono" id="files-cur-path">dotfiles/</h2>
+              <div class="btn-group">
+                <button class="btn btn-ghost btn-xs" id="btn-files-up" type="button" disabled>↑</button>
+                <button class="btn btn-outline btn-xs" id="btn-files-open-dir" type="button" data-i18n="btnShowInFm">В проводнике</button>
+                <button class="btn btn-ghost btn-xs" id="btn-files-term" type="button" data-i18n="btnTerminal">Терминал</button>
+              </div>
+            </div>
+            <div class="file-list" id="files-list"></div>
+          </div>
+
+          <div class="card diff-panel">
+            <div class="card-header">
+              <h2 class="mono" id="file-view-name">—</h2>
+              <div class="btn-group">
+                <button class="btn btn-outline btn-xs" id="btn-file-reveal" type="button" disabled data-i18n="btnShowInFm">В проводнике</button>
+                <button class="btn btn-ghost btn-xs" id="btn-file-edit" type="button" disabled data-i18n="btnOpenEditor">В редакторе</button>
+              </div>
+            </div>
+            <div class="diff-viewer mono" id="file-view-content">
+              <div class="empty-state" data-i18n="filesPickPrompt">Выбери файл слева для просмотра или открытия в проводнике / редакторе.</div>
             </div>
           </div>
         </div>
@@ -656,6 +690,6 @@
   </div>
 
   <div class="toast-container" id="toast-container"></div>
-  <script src="/static/app.js?v=15"></script>
+  <script type="module" src="/static/js/main.js?v=1"></script>
 </body>
 </html>

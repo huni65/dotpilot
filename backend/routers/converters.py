@@ -55,7 +55,7 @@ async def _read_uploads(
         data = await uf.read()
         total_size += len(data)
         if total_size > max_bytes:
-            raise HTTPException(status_code=413, detail=f"Общий размер файлов превышает {max_bytes // (1024 * 1024)} МБ")
+            raise HTTPException(status_code=413, detail=f"Total upload size exceeds {max_bytes // (1024 * 1024)} MB")
         rp = parsed_paths[idx] if idx < len(parsed_paths) and isinstance(parsed_paths[idx], str) else (uf.filename or default_name)
         loaded.append((rp, data))
     return loaded
@@ -94,7 +94,7 @@ async def api_convert_chat_preview(
 ):
     raw = await file.read()
     if len(raw) > MAX_CHAT_BYTES:
-        raise HTTPException(status_code=413, detail="Файл больше 50 МБ")
+        raise HTTPException(status_code=413, detail="File exceeds 50 MB")
     res = clean_chat_content(raw, fmt=fmt, strip_thoughts=strip_thoughts, include_system=include_system, chunk_kb=chunk_kb)
     res.pop("full_text", None)
     res.pop("parts", None)
@@ -110,7 +110,7 @@ async def api_convert_chat_download(
 ):
     raw = await file.read()
     if len(raw) > MAX_CHAT_BYTES:
-        raise HTTPException(status_code=413, detail="Файл больше 50 МБ")
+        raise HTTPException(status_code=413, detail="File exceeds 50 MB")
     res = clean_chat_content(raw, fmt=fmt, strip_thoughts=strip_thoughts, include_system=include_system, chunk_kb=chunk_kb)
     stem = re.sub(r'[\\/:*?"<>|]+', "_", Path(file.filename or "chat").stem).strip() or "chat"
 
@@ -129,7 +129,7 @@ async def api_convert_chat_download(
         for idx, part in enumerate(res["parts"], 1):
             zf.writestr(f"part_{idx}.txt", part.encode("utf-8"))
     out_name = f"{stem}_clean_{res['parts_count']}parts.zip"
-    core.log_action("CONV_CHAT", f"{file.filename} ({res['format_label']}) -> {res['parts_count']} частей (-{res['saved_pct']}%)")
+    core.log_action("CONV_CHAT", f"{file.filename} ({res['format_label']}) -> {res['parts_count']} parts (-{res['saved_pct']}%)")
     return Response(
         content=buf.getvalue(),
         media_type="application/zip",
@@ -148,7 +148,7 @@ async def api_convert_md_download(
     max_img_cm: float = Form(15.5),
 ):
     if output_mode not in ("docx", "pdf", "both"):
-        raise HTTPException(status_code=400, detail="Неверный формат вывода")
+        raise HTTPException(status_code=400, detail="Invalid output format")
     loaded = await _read_uploads(files, rel_paths, "document.md")
     try:
         results, warnings = build_gost_outputs(
@@ -163,7 +163,7 @@ async def api_convert_md_download(
     except RuntimeError as e:
         core.log_action("CONV_MD", str(e), "error")
         raise HTTPException(status_code=503, detail=str(e))
-    core.log_action("CONV_MD", f"Собрано файлов: {len(results)}")
+    core.log_action("CONV_MD", f"Built files: {len(results)}")
     return _file_or_zip_response(results, "gost_documents.zip", warnings)
 
 @router.post("/api/convert/office/download")
@@ -177,7 +177,7 @@ async def api_convert_office_download(
     except RuntimeError as e:
         core.log_action("CONV_PDF", str(e), "error")
         raise HTTPException(status_code=503, detail=str(e))
-    core.log_action("CONV_PDF", f"Пакетная конвертация в PDF: {len(results)} файл.")
+    core.log_action("CONV_PDF", f"Batch PDF conversion: {len(results)} file(s)")
     return _file_or_zip_response(results, f"converted_pdfs_{len(results)}.zip", warnings)
 
 @router.post("/api/convert/wallpaper/preview")
@@ -191,7 +191,7 @@ async def api_convert_wallpaper_preview(
 ):
     raw = await file.read()
     if len(raw) > MAX_WALLPAPER_BYTES:
-        raise HTTPException(status_code=413, detail="Файл больше 40 МБ")
+        raise HTTPException(status_code=413, detail="File exceeds 40 MB")
     try:
         pal = load_zero246_palette(core.get_repo_dir())
         out_bytes, media, _ = recolor_wallpaper(
@@ -213,7 +213,7 @@ async def api_convert_wallpaper_download(
 ):
     raw = await file.read()
     if len(raw) > MAX_WALLPAPER_BYTES:
-        raise HTTPException(status_code=413, detail="Файл больше 40 МБ")
+        raise HTTPException(status_code=413, detail="File exceeds 40 MB")
     try:
         pal = load_zero246_palette(core.get_repo_dir())
         out_bytes, media, ext = recolor_wallpaper(
