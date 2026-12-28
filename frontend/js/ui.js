@@ -23,11 +23,24 @@ export function toast(msg, type = "info") {
   setTimeout(() => el.remove(), 3500);
 }
 
+export function getCsrfToken() {
+  const m = document.cookie.match(/(?:^|; )dotpilot_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+export function apiFetch(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  const method = (opts.method || "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    headers.set("X-Dotpilot-Token", getCsrfToken());
+  }
+  return fetch(url, { ...opts, headers });
+}
+
 export async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-  });
+  const headers = new Headers(opts.headers || {});
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const res = await apiFetch(url, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
   return data;

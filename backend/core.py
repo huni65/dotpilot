@@ -1,5 +1,7 @@
 import os
+import hmac
 import re
+import secrets
 import sqlite3
 import subprocess
 from datetime import datetime
@@ -192,3 +194,9 @@ def scan_file_secrets(files: List[str]) -> List[dict]:
                     warnings.append({"file": rel, "line": idx, "type": label})
                     break
     return warnings
+
+
+SESSION_TOKEN = os.environ.get("DOTPILOT_TOKEN") or secrets.token_urlsafe(32)
+
+def get_csrf_token() -> str:
+    return hmac.new(SESSION_TOKEN.encode("utf-8"), b"dotpilot-csrf", "sha256").hexdigest()

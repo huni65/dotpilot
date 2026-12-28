@@ -16,10 +16,12 @@ if [ "$REQ_HASH" != "$OLD_HASH" ]; then
     printf '%s' "$REQ_HASH" > .venv/.deps_hash
 fi
 
+export DOTPILOT_TOKEN="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+
 echo "========================================="
 echo " DotPilot is running"
-echo " UI:       http://127.0.0.1:8000"
-echo " API Docs: http://127.0.0.1:8000/docs"
+echo " UI:       http://127.0.0.1:8000/?token=$DOTPILOT_TOKEN"
+echo " API Docs: http://127.0.0.1:8000/docs (open UI link first)"
 echo " Press Ctrl+C to stop"
 echo "========================================="
 exec .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload

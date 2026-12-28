@@ -1,7 +1,7 @@
 import { state } from "./state.js";
 import { t } from "./i18n.js";
 import {
-  esc, fmtBytes, toast, parseFilename, triggerBlobDownload,
+  apiFetch, esc, fmtBytes, toast, parseFilename, triggerBlobDownload,
   bindDropzone, extractDroppedItems, reportDropResult,
 } from "./ui.js";
 
@@ -121,7 +121,7 @@ async function previewChat() {
   const prev = document.getElementById("chat-preview");
   stats.textContent = t("chatWorking");
   try {
-    const res = await fetch("/api/convert/chat/preview", { method: "POST", body: buildChatFormData() });
+    const res = await apiFetch("/api/convert/chat/preview", { method: "POST", body: buildChatFormData() });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
     state.chatPreviewText = d.preview || "";
@@ -241,7 +241,7 @@ async function renderWpPreview() {
   const outBox = document.getElementById("wp-out-box");
   statusEl.textContent = t("wpRendering");
   try {
-    const res = await fetch("/api/convert/wallpaper/preview", { method: "POST", body: buildWpFormData(), signal: state.wpAbort.signal });
+    const res = await apiFetch("/api/convert/wallpaper/preview", { method: "POST", body: buildWpFormData(), signal: state.wpAbort.signal });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || `HTTP ${res.status}`);
@@ -282,7 +282,7 @@ export function bindConverters({ onHistory }) {
     const btn = document.getElementById("btn-chat-download");
     btn.disabled = true;
     try {
-      const res = await fetch("/api/convert/chat/download", { method: "POST", body: buildChatFormData() });
+      const res = await apiFetch("/api/convert/chat/download", { method: "POST", body: buildChatFormData() });
       if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `HTTP ${res.status}`); }
       const fname = parseFilename(res.headers.get("Content-Disposition"), "clean_chat.txt");
       triggerBlobDownload(await res.blob(), fname);
@@ -320,7 +320,7 @@ export function bindConverters({ onHistory }) {
       fd.append("line_spacing", document.getElementById("md-line-spacing").value);
       fd.append("code_font_pt", document.getElementById("md-code-pt").value);
       fd.append("max_img_cm", document.getElementById("md-max-img").value);
-      const res = await fetch("/api/convert/md/download", { method: "POST", body: fd });
+      const res = await apiFetch("/api/convert/md/download", { method: "POST", body: fd });
       if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `HTTP ${res.status}`); }
       showWarnings("md-warnings", res, true);
       const fname = parseFilename(res.headers.get("Content-Disposition"), "document.docx");
@@ -348,7 +348,7 @@ export function bindConverters({ onHistory }) {
       const fd = new FormData();
       state.officeFiles.forEach((item) => fd.append("files", item.file));
       fd.append("rel_paths", JSON.stringify(state.officeFiles.map((item) => item.relPath)));
-      const res = await fetch("/api/convert/office/download", { method: "POST", body: fd });
+      const res = await apiFetch("/api/convert/office/download", { method: "POST", body: fd });
       if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `HTTP ${res.status}`); }
       showWarnings("office-warnings", res, true);
       const fname = parseFilename(res.headers.get("Content-Disposition"), "converted.pdf");
@@ -385,7 +385,7 @@ export function bindConverters({ onHistory }) {
       fd.append("action", act);
       fd.append("pages", pages);
       fd.append("quality", document.getElementById("pdf-quality").value);
-      const res = await fetch("/api/convert/pdf/download", { method: "POST", body: fd });
+      const res = await apiFetch("/api/convert/pdf/download", { method: "POST", body: fd });
       if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `HTTP ${res.status}`); }
       showWarnings("pdf-warnings", res, false);
       const blob = await res.blob();
@@ -443,7 +443,7 @@ export function bindConverters({ onHistory }) {
     btn.disabled = true;
     statusEl.textContent = t("wpSaving");
     try {
-      const res = await fetch("/api/convert/wallpaper/download", { method: "POST", body: buildWpFormData() });
+      const res = await apiFetch("/api/convert/wallpaper/download", { method: "POST", body: buildWpFormData() });
       if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `HTTP ${res.status}`); }
       const fname = parseFilename(res.headers.get("Content-Disposition"), "wallpaper_zero246.png");
       triggerBlobDownload(await res.blob(), fname);

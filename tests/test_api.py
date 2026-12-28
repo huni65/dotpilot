@@ -55,7 +55,11 @@ def isolated_client(tmp_path, monkeypatch):
     monkeypatch.setattr(core, "DB_PATH", db_file)
     monkeypatch.setattr(core, "DEFAULT_REPO", repo)
     core.init_db()
-    return TestClient(app), repo
+    client = TestClient(app)
+    r = client.get(f"/?token={core.SESSION_TOKEN}", follow_redirects=True)
+    assert r.status_code == 200
+    client.headers["X-Dotpilot-Token"] = client.cookies.get("dotpilot_csrf", "")
+    return client, repo
 
 def test_all_32_routes_registered():
     actual = set()
@@ -153,3 +157,21 @@ def test_static_es_modules_served(isolated_client):
     for mod in ("main", "state", "i18n", "ui", "overview", "git", "files", "converters", "packages", "tracking", "cmdk"):
         r = client.get(f"/static/js/{mod}.js")
         assert r.status_code == 200, f"{mod}.js missing"
+
+
+def test_auth_csrf_and_dns_rebinding_protection(isolated_client):
+    _, _ = isolated_client
+    anon = TestClient(app)
+    assert anon.get("/").status_code == 401
+    assert anon.get("/?token=wrong").status_code == 401
+    assert anon.get("/api/overview").status_code == 401
+    assert anon.post("/api/theme/apply").status_code == 401
+
+    authed, _ = isolated_client
+    assert authed.get("/api/overview", headers={"Host": "evil.com"}).status_code == 403
+    assert authed.post("/api/packages/add", json={"package": "btop", "target": "common"}, headers={"Origin": "https://evil.com"}).status_code == 403
+    assert authed.post("/api/packages/add", json={"package": "btop", "target": "common"}, headers={"Origin": "null"}).status_code == 403
+
+    no_csrf = TestClient(app)
+    no_csrf.get(f"/?token={core.SESSION_TOKEN}", follow_redirects=True)
+    assert no_csrf.post("/api/packages/add", json={"package": "btop", "target": "common"}).status_code == 403
