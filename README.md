@@ -38,6 +38,14 @@
 ### 5. Памятка & Лог (`Notes & Log`)
 - Справочник конфигов (SQLite `dotpilot.db`) и история всех операций с кнопкой очистки лога.
 
+## Безопасность
+
+- Сервер слушает строго `127.0.0.1:8000`.
+- **Токен сессии (`DOTPILOT_TOKEN`):** генерируется в `start.sh` при каждом запуске (переживает `uvicorn --reload`), ссылка `/?token=...` обменивается на куку `dotpilot_session` (`HttpOnly`, `SameSite=Strict`).
+- **Защита от CSRF:** двойная проверка `dotpilot_csrf` + заголовок `X-Dotpilot-Token` (HMAC от токена сессии) и проверка заголовка `Origin` (включая блокировку `Origin: null` и чужих локальных портов).
+- **Защита от DNS Rebinding:** строгий allowlist заголовка `Host` (`127.0.0.1`, `localhost`, `::1`).
+- **Файлы и запуск:** защита от path traversal (`resolve_repo_file`), `Content-Security-Policy: sandbox` для превью SVG, запуск внешних программ строго без `shell=True`.
+
 ## Зависимости
 
 - Python 3 (виртуальное окружение `.venv` и пакеты `fastapi`, `uvicorn`, `python-multipart`, `python-docx`, `pillow`, `numpy`, `pdf2docx` автоматически ставятся и обновляются через `start.sh`).
@@ -53,7 +61,7 @@ cd ~/Projects/dotpilot
 ./start.sh
 ```
 
-Интерфейс: `http://127.0.0.1:8000` (API Docs: `http://127.0.0.1:8000/docs`).
+При запуске браузер откроется автоматически на ссылке с одноразовым токеном (`./start.sh --no-open` отключает автооткрытие; API Docs: `http://127.0.0.1:8000/docs`).
 
 Обновление самого **DotPilot** (кнопка `↓ Подтянуть` внутри панели обновляет репозиторий `dotfiles`):
 ```bash
@@ -92,5 +100,6 @@ dotpilot/
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check backend tests
 .venv/bin/pytest -v
 ```

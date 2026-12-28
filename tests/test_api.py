@@ -139,6 +139,7 @@ def test_files_list_read_and_traversal(isolated_client):
 
 def test_files_open_uses_filemanager1(isolated_client, monkeypatch):
     import subprocess
+
     from backend.routers import files as files_mod
     called = []
     monkeypatch.setattr(files_mod.shutil, "which", lambda name: "/usr/bin/dbus-send" if name == "dbus-send" else None)
